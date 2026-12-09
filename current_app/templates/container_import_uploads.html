@@ -1,0 +1,418 @@
+{% extends "base.html" %}
+
+{% block title %}Containers importeren{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <!-- DataTables (Bootstrap 5) -->
+  <link href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+  <link href="https://cdn.datatables.net/responsive/3.0.3/css/responsive.bootstrap5.min.css" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+      <h3 class="mb-0">Containers importeren</h3>
+      <div class="text-muted">Upload een Excel-bestand en bekijk de geïmporteerde regels in het overzicht.</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button id="btnCreateContainer" class="btn btn-primary">
+        + Nieuwe container maken
+      </button>
+      <a class="btn btn-outline-secondary" href="/container_import">API: /container_import</a>
+    </div>
+  </div>
+
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+      <form id="uploadForm" class="row g-3" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-12 col-lg-8">
+          <label class="form-label">Excel-bestand (.xlsx/.xls)</label>
+          <input class="form-control" type="file" name="file" id="fileInput" accept=".xlsx,.xls" required>
+          <div class="form-text">Moet een kolom <strong>ASIN</strong> bevatten.</div>
+        </div>
+        <div class="col-12 col-lg-4 d-flex align-items-end">
+          <button class="btn btn-primary w-100" type="submit" id="uploadBtn">
+            Uploaden en importeren
+          </button>
+        </div>
+      </form>
+
+      <div id="uploadAlert" class="alert d-none mt-3 mb-0" role="alert"></div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <h5 class="mb-0">Recente containers</h5>
+        <span class="badge text-bg-secondary">{{ uploads|length }}</span>
+      </div>
+
+      <form method="GET" class="row g-2 align-items-end mb-3">
+        <div class="col-12 col-lg-8">
+          <label class="form-label">Zoek een container op ASIN, SKU, FNSKU, Mix-SKU of referentie</label>
+          <input class="form-control"
+                 type="search"
+                 name="q"
+                 value="{{ q or '' }}"
+                 placeholder="ASIN, SKU, FNSKU, Mix-SKU of referentie">
+        </div>
+        <div class="col-6 col-lg-2">
+          <button class="btn btn-primary w-100" type="submit">Zoeken</button>
+        </div>
+        <div class="col-6 col-lg-2">
+          <a class="btn btn-outline-secondary w-100" href="{{ url_for('container_import_ui') }}">Wissen</a>
+        </div>
+      </form>
+
+      <table id="uploadsTable" class="table table-hover table-striped nowrap" style="width:100%">
+        <thead>
+          <tr>
+            <th class="all">Naam</th>
+            <th>Referentie</th>
+            <th class="all">Verzendstatus</th>
+            <th>Geüpload door</th>
+            <th>Geüpload op</th>
+            {% if q %}<th>Gevonden regels</th>{% endif %}
+            <th>Acties</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in uploads %}
+            <tr>
+              <td>{{ u.original_name }}</td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <input class="form-control form-control-sm reference-number-input"
+                         type="text"
+                         value="{{ u.reference_number or '' }}"
+                         placeholder="Referentie"
+                         data-original-value="{{ u.reference_number or '' }}"
+                         aria-label="Referentienummer voor {{ u.original_name }}">
+                  <button class="btn btn-sm btn-outline-primary btn-save-reference"
+                          type="button"
+                          data-uploadid="{{ u.upload_id }}">
+                    Opslaan
+                  </button>
+                </div>
+                <div class="small text-muted reference-number-status" aria-live="polite"></div>
+              </td>
+              <td>
+                {% set status = (u.shipping_status or 'not_shipped')|trim|lower %}
+                {% set statuses = {
+                  'not_shipped': ('Niet verzonden', 'secondary'),
+                  'outbound': ('Onderweg', 'primary'),
+                  'arrived_global': ('Aangekomen bij Global', 'success')
+                } %}
+                {% set label, colour = statuses.get(status, ('Onbekend', 'secondary')) %}
+                <span class="badge text-bg-{{ colour }} text-wrap">{{ label }}</span>
+              </td>
+              <td>{{ u.uploaded_by or "" }}</td>
+              <td>{{ u.uploaded_at }}</td>
+              {% if q %}
+                <td>{{ u.matching_lines or 0 }}</td>
+              {% endif %}
+              <td class="d-flex gap-2">
+                <a class="btn btn-sm btn-outline-primary"
+                  href="{{ url_for('container_import_ui_view', upload_id=u.upload_id) }}">
+                  Regels bekijken
+                </a>
+
+                <button class="btn btn-sm btn-outline-warning btn-rename-stored"
+                        data-uploadid="{{ u.upload_id }}"
+                        data-storedname="{{ u.stored_name }}">
+                  Naam wijzigen
+                </button>
+
+                <button class="btn btn-sm btn-outline-danger btn-delete-upload"
+                        data-uploadid="{{ u.upload_id }}">
+                  Verwijderen
+                </button>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/container_stock_warning.js') }}"></script>
+  {{ super() }}
+  <!-- If base.html already includes bootstrap/js/jquery, you can remove duplicates -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+  <script src="https://cdn.datatables.net/2.1.8/js/dataTables.min.js"></script>
+  <script src="https://cdn.datatables.net/2.1.8/js/dataTables.bootstrap5.min.js"></script>
+  <script src="https://cdn.datatables.net/responsive/3.0.3/js/dataTables.responsive.min.js"></script>
+  <script src="https://cdn.datatables.net/responsive/3.0.3/js/responsive.bootstrap5.min.js"></script>
+
+  <script>
+    $(function () {
+      new DataTable('#uploadsTable', {
+        language: containerTableDutch,
+        responsive: true,
+        pageLength: 25,
+        order: [[0, 'desc']]
+      });
+    });
+
+    const form = document.getElementById('uploadForm');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const alertBox = document.getElementById('uploadAlert');
+
+    function showAlert(type, msg) {
+      alertBox.className = 'alert mt-3 mb-0 alert-' + type;
+      alertBox.textContent = msg;
+      alertBox.classList.remove('d-none');
+    }
+
+    const csrf = document.querySelector('input[name="csrf_token"]')?.value;
+
+    async function postJson(url, payload) {
+      const resp = await fetchWithContainerStockWarning(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrf
+        },
+        body: JSON.stringify(payload || {})
+      });
+      if (resp.stockWarningCancelled) return false;
+      const data = await resp.json().catch(() => null);
+      return { resp, data };
+    }
+
+    document.addEventListener('click', async (e) => {
+      // Delete container
+      const delBtn = e.target.closest('.btn-delete-upload');
+      if (delBtn) {
+        const uploadId = delBtn.getAttribute('data-uploadid');
+        const ok = window.confirm(`Container verwijderen: #${uploadId}?\n\nHierdoor worden ALLE regels en pallettoewijzingen verwijderd.\nAlleen mogelijk als de container niet is verzonden en nog niets is geprint.`);
+        if (!ok) return;
+
+        const { resp, data } = await postJson(`/container_import/ui/${uploadId}/delete`, {});
+        if (!resp.ok || !data?.ok) {
+          showAlert('danger', data?.error || `Verwijderen mislukt (HTTP ${resp.status})`);
+          return;
+        }
+        showAlert('success', `Container verwijderd: #${uploadId}. Vernieuwen...`);
+        window.location.reload();
+        return;
+      }
+
+      // Change stored_name
+      const rnBtn = e.target.closest('.btn-rename-stored');
+      if (rnBtn) {
+        const uploadId = rnBtn.getAttribute('data-uploadid');
+        const current = rnBtn.getAttribute('data-storedname') || '';
+        const next = window.prompt(`Nieuwe naam voor container #${uploadId}:`, current);
+        if (next === null) return;
+
+        const newName = next.trim();
+        if (!newName) {
+          showAlert('danger', 'De naam mag niet leeg zijn.');
+          return;
+        }
+
+        const { resp, data } = await postJson(`/container_import/ui/${uploadId}/stored_name`, { stored_name: newName });
+        if (!resp.ok || !data?.ok) {
+          showAlert('danger', data?.error || `Naam wijzigen mislukt (HTTP ${resp.status})`);
+          return;
+        }
+
+        showAlert('success', `Naam bijgewerkt voor container #${uploadId}. Vernieuwen...`);
+        window.location.reload();
+        return;
+      }
+
+      // Save Mainfreight reference number
+      const refBtn = e.target.closest('.btn-save-reference');
+      if (refBtn) {
+        const uploadId = refBtn.getAttribute('data-uploadid');
+        const cell = refBtn.closest('td');
+        const input = cell?.querySelector('.reference-number-input');
+        const status = cell?.querySelector('.reference-number-status');
+        const referenceNumber = (input?.value || '').trim();
+
+        refBtn.disabled = true;
+        if (status) {
+          status.textContent = 'Opslaan...';
+          status.className = 'small text-muted reference-number-status';
+        }
+
+        try {
+          const { resp, data } = await postJson(
+            `/container_import/ui/${uploadId}/reference_number`,
+            { reference_number: referenceNumber }
+          );
+          if (!resp.ok || !data?.ok) {
+            if (status) {
+              status.textContent = data?.error || `Opslaan mislukt (HTTP ${resp.status})`;
+              status.className = 'small text-danger reference-number-status';
+            }
+            return;
+          }
+
+          if (input) {
+            input.value = data.reference_number || '';
+            input.dataset.originalValue = input.value;
+          }
+          if (status) {
+            status.textContent = 'Opgeslagen.';
+            status.className = 'small text-success reference-number-status';
+          }
+        } catch (err) {
+          if (status) {
+            status.textContent = err?.message || 'Opslaan mislukt.';
+            status.className = 'small text-danger reference-number-status';
+          }
+        } finally {
+          refBtn.disabled = false;
+        }
+        return;
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const input = e.target.closest?.('.reference-number-input');
+      if (!input || e.key !== 'Enter') return;
+      e.preventDefault();
+      input.closest('td')?.querySelector('.btn-save-reference')?.click();
+    });
+
+
+    const btnCreate = document.getElementById('btnCreateContainer');
+
+    btnCreate?.addEventListener('click', async () => {
+      const requestedName = window.prompt('Naam voor de nieuwe container:');
+      if (requestedName === null) return;
+
+      const containerName = requestedName.trim();
+      if (!containerName) {
+        showAlert('danger', 'Vul een naam in voor de nieuwe container.');
+        return;
+      }
+      if (containerName.length > 255) {
+        showAlert('danger', 'De containernaam mag maximaal 255 tekens bevatten.');
+        return;
+      }
+
+      btnCreate.disabled = true;
+
+      try {
+        const csrf = document.querySelector('input[name="csrf_token"]')?.value;
+
+        const resp = await fetchWithContainerStockWarning("{{ url_for('container_import_ui_create_empty') }}", {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrf
+          },
+          body: JSON.stringify({ name: containerName })
+        });
+
+        if (resp.stockWarningCancelled) return false;
+
+        const data = await resp.json().catch(() => null);
+
+        if (!resp.ok || !data?.ok) {
+          showAlert('danger', data?.error || `Aanmaken mislukt (HTTP ${resp.status})`);
+          return;
+        }
+
+        window.location.href = `/container_import/ui/${data.upload_id}`;
+      } catch (e) {
+        showAlert('danger', e?.message || String(e));
+      } finally {
+        btnCreate.disabled = false;
+      }
+    });
+
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const fileInput = document.getElementById('fileInput');
+      if (!fileInput.files.length) return;
+
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = 'Uploaden...';
+
+    try {
+        const fd = new FormData();
+        fd.append('file', fileInput.files[0]);
+
+        const csrf = document.querySelector('input[name="csrf_token"]')?.value;
+        fd.append('csrf_token', csrf);
+
+        const resp = await fetchWithContainerStockWarning("{{ url_for('container_import') }}", {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin'
+        });
+
+        if (resp.stockWarningCancelled) return;
+        const contentType = resp.headers.get('content-type') || '';
+        const text = await resp.text();
+
+        console.log("POST status:", resp.status);
+        console.log("POST content-type:", contentType);
+        console.log("POST first 200 chars:", text.slice(0, 200));
+
+        let data;
+        if (contentType.includes('application/json')) {
+            data = JSON.parse(text);
+        } else {
+            // almost always: login page HTML or a Flask error page
+            showAlert('danger', 'De server gaf geen geldig antwoord. Log opnieuw in en probeer het nogmaals.');
+            return;
+        }
+
+        if (!resp.ok || !data.ok) {
+            showAlert('danger', data.error || `Importeren mislukt (HTTP ${resp.status})`);
+            return;
+        }
+
+        const msg =
+            `${data.inserted} regels geïmporteerd. ` +
+            (data.skipped_missing_productinfo ? `${data.skipped_missing_productinfo} regels overgeslagen (product niet gevonden).` : '');
+
+        // Build warning info
+        const missing = Array.isArray(data.missing_asins) ? data.missing_asins : [];
+        const skipped = Number(data.skipped_missing_productinfo || 0);
+
+        // Store a message for the next page
+        sessionStorage.setItem('containerImportNotice', JSON.stringify({
+          upload_id: data.upload_id,
+          inserted: data.inserted,
+          skipped_missing_productinfo: skipped,
+          missing_asins: missing,
+          original_name: fileInput.files[0]?.name || ''
+        }));
+
+        // Still show something quickly here (optional)
+        showAlert('success', msg + (skipped ? ' Doorsturen…' : ' Doorsturen…'));
+
+        window.location.href = `/container_import/ui/${data.upload_id}`;
+
+
+        window.location.href = `/container_import/ui/${data.upload_id}`;
+        } catch (err) {
+        showAlert('danger', err?.message || String(err));
+        } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = 'Uploaden en importeren';
+        }
+
+    });
+  </script>
+{% endblock %}

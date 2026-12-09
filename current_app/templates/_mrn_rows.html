@@ -1,0 +1,27 @@
+{% for row in rows %}
+<tr data-scid="{{ row.shipment_confirmation_id }}" data-mrn="{{ row.mrn }}" data-rowid="{{ row.id }}">
+  <td>{{ row.shipment_confirmation_id }}</td>
+  <td>{{ row.trackingId }}</td>
+  <td>{{ row.mrn }}</td>
+  <td>
+    <form action="{{ url_for('toggle_checkmark_mrn', id=row.id) }}"
+          method="POST"
+          class="mrn-toggle-form"
+          style="display:inline;">
+      {{ form.csrf_token }}
+      <input type="hidden" name="shipment_confirmation_id" value="{{ row.shipment_confirmation_id }}">
+      <input type="hidden" name="clicked_id" value="{{ row.id }}">
+      <input type="hidden" name="q" value="{{ q }}">
+      <button type="submit"
+              class="btn btn-sm {% if row.done %}btn-success{% else %}btn-secondary{% endif %}"
+              title="{% if row.done %}Uncheck{% else %}Check{% endif %}">
+        {% if row.done %}
+          <i class="bi bi-check-circle-fill"></i>
+        {% else %}
+          <i class="bi bi-circle"></i>
+        {% endif %}
+      </button>
+    </form>
+  </td>
+</tr>
+{% endfor %}

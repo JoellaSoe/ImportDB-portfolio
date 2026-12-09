@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Amazon Cases{% endblock %}
+{% block extra_styles %}
+<style>
+  tr.table-secondary td {
+    opacity: 0.6;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">Amazon Cases</h2>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary" href="/amazon/inbox">Inbox</a>
+
+    <!-- One-time backfill button -->
+    <form method="post" action="/amazon/cases/backfill" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-warning" type="submit">Backfill Cases</button>
+    </form>
+  </div>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+  <div class="col-md-6">
+    <label class="form-label">Search</label>
+    <input class="form-control" name="q" value="{{ q }}" placeholder="Case ID, ASIN, SKU, keyword...">
+  </div>
+  <div class="col-md-3">
+    <label class="form-label">Status</label>
+    <select class="form-select" name="status">
+      <option value="" {% if not status %}selected{% endif %}>All</option>
+      <option value="open" {% if status == "open" %}selected{% endif %}>Open</option>
+      <option value="waiting_amazon" {% if status == "waiting_amazon" %}selected{% endif %}>Waiting on Amazon</option>
+      <option value="snoozed" {% if status == "snoozed" %}selected{% endif %}>Snoozed</option>
+      <option value="resolved" {% if status == "resolved" %}selected{% endif %}>Resolved</option>
+    </select>
+  </div>
+  <div class="col-md-3 d-flex align-items-end">
+    <button class="btn btn-primary w-100" type="submit">Apply</button>
+  </div>
+</form>
+
+{% with flashes = get_flashed_messages(with_categories=true) %}
+  {% if flashes %}
+    {% for category, message in flashes %}
+      <div class="alert alert-{{ 'danger' if category == 'error' else category }} mb-2">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div class="table-responsive">
+  <table class="table table-striped align-middle">
+    <thead>
+      <tr>
+        <th>Case</th>
+        <th>Status</th>
+        <th>Marketplace</th>
+        <th>Last activity</th>
+        <th>Identities</th>
+        <th>Title</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr class="{% if r.status == 'resolved' %}table-secondary text-muted{% endif %}">
+        <td>
+          <a href="{{ url_for('amazon_case_detail', case_pk=r.id) }}" class="fw-bold text-decoration-none">
+            {{ r.amazon_case_id or ('Case #' ~ r.id) }}
+          </a>
+          <div class="text-muted small">ID: {{ r.id }}</div>
+        </td>
+        <td>{% if r.status == 'open' %}
+            <span class="badge bg-success">open</span>
+            {% elif r.status == 'waiting_amazon' %}
+            <span class="badge bg-warning text-dark">waiting_amazon</span>
+            {% elif r.status == 'snoozed' %}
+            <span class="badge bg-info text-dark">snoozed</span>
+            {% elif r.status == 'resolved' %}
+            <span class="badge bg-secondary">resolved</span>
+            {% endif %}
+        </td>
+        <td>{{ r.marketplace or "" }}</td>
+        <td class="text-muted small">{{ r.last_activity_at or "" }}</td>
+        <td class="text-muted small">{{ r.identities or "" }}</td>
+        <td>
+            <div class="d-flex align-items-center gap-2">
+                {% if r.product_image %}
+                <img src="{{ r.product_image }}" alt="" style="width:40px;height:40px;object-fit:contain;" class="border rounded">
+                {% endif %}
+
+                <div>
+                <div class="fw-semibold">
+                    {{ r.display_title or "" }}
+                </div>
+
+                {% if r.product_id %}
+                    <div class="small">
+                    <a href="/product/{{ r.product_id }}" class="text-decoration-none">Open product</a>
+                    </div>
+                {% endif %}
+                </div>
+            </div>
+        </td>
+      </tr>
+      {% endfor %}
+      {% if not rows %}
+      <tr><td colspan="6" class="text-muted">No cases found.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

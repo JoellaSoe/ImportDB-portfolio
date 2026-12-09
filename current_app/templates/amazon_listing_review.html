@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% block title %}Amazon listing issues{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/amazon_listing_review.css', v='3') }}">{% endblock %}
+{% macro units(value) %}{{ '—' if value is none else value }}{% endmacro %}
+{% block content %}
+{% set pending = state.status in ('queued', 'running') %}
+<main class="listing-review"{% if pending %} data-review-status="{{ url_for('amazon.amazon_listing_review_status') }}"{% endif %}>
+    <div class="listing-review-head">
+        <div><span class="listing-review-eyebrow">AMAZON</span><h1>Listing issues</h1>
+            <p>Review listing status and stock, then resolve issues in Seller Central.</p></div>
+        <div class="listing-review-actions">
+            <a class="btn btn-outline-secondary" href="{{ url_for('amazon.amazon_listings') }}">Back to listings</a>
+            <a class="btn btn-outline-primary" href="{{ url_for('amazon.amazon_listing_watchlist') }}">Watchlist{% if watch_ready %} <span class="badge text-bg-success">{{ watch_ready }} ready</span>{% endif %}</a>
+            <form method="post" action="{{ url_for('amazon.amazon_listing_review_refresh', **filters) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-primary" type="submit"{% if pending %} disabled{% endif %}>{{ 'Refreshing…' if pending else 'Refresh from Amazon' }}</button>
+            </form>
+        </div>
+    </div>
+    {% for category, message in get_flashed_messages(with_categories=true, category_filter=['listing-watch-success', 'listing-watch-error', 'listing-description-success', 'listing-description-error']) %}
+    <p class="alert {{ 'alert-success' if category.endswith('-success') else 'alert-danger' }}" role="status">{{ message }}</p>
+    {% endfor %}
+    {% if pending or state.status == 'failed' or not snapshot %}
+    <section class="listing-review-scan{% if state.status == 'failed' %} is-failed{% endif %}" aria-label="Amazon scan status">
+        <span class="listing-review-scan-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-5L4 8m0 0V4m0 4h4m-4 5a8 8 0 0 0 14 5l2-2m0 0v4m0-4h-4"/></svg></span>
+        <div class="listing-review-scan-content">
+            <h2>{{ 'Refreshing from Amazon' if pending else 'Refresh failed' if state.status == 'failed' else 'Ready to check your listings' }}</h2>
+            <p id="listing-review-progress" role="status">{{ state.message if pending or state.status == 'failed' else 'Select Refresh from Amazon to load listing issues and stock.' }}</p>
+            {% if pending %}<div class="listing-review-scan-track" aria-hidden="true"></div><p class="listing-review-meta">{{ 'The previous results are still available below.' if snapshot else 'The scan runs in the background. Results will appear here when it finishes.' }}</p>{% endif %}
+        </div>
+    </section>
+    {% endif %}
+    {% if snapshot %}
+    <section class="listing-review-results" aria-labelledby="listing-review-results-title">
+      <div class="listing-review-results-top">
+        <div class="listing-review-results-head">
+            <h2 id="listing-review-results-title">Products <span>{{ total }}</span></h2>
+            <p class="listing-review-meta">{{ snapshot.listings }} listings checked · {{ snapshot.checkedMarkets|length }} marketplaces · {{ captured }} Amsterdam time</p>
+        </div>
+        <form class="listing-review-filters" method="get">
+            <label>Search<input class="form-control" name="q" value="{{ filters.q }}" placeholder="Product, ASIN, SKU or issue"></label>
+            <div class="dropdown" id="listing-review-marketplaces">
+                <span class="listing-review-filter-label" id="listing-review-marketplace-label">Marketplace</span>
+                <button class="form-select text-start text-truncate" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-labelledby="listing-review-marketplace-label listing-review-marketplace-summary">
+                    <span id="listing-review-marketplace-summary">{{ 'All marketplaces' if not filters.market else markets[filters.market[0]][0] if filters.market|length == 1 else filters.market|length ~ ' selected' }}</span>
+                </button>
+                <div class="dropdown-menu w-100 p-2" role="group" aria-labelledby="listing-review-marketplace-label">
+                    <button class="btn btn-link btn-sm p-0 mb-1" type="button" data-clear-marketplaces{% if not filters.market %} disabled{% endif %}>Clear selection</button>
+                    {% for id, market in markets.items() %}
+                    <label class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" name="market" value="{{ id }}"{% if id in filters.market %} checked{% endif %}> {{ market[0] }}
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            <label>Show<select class="form-select" name="view">{% for id, label in views.items() %}<option value="{{ id }}"{% if filters.view == id %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+            <label>Sort<select class="form-select" name="sort">{% for id,label in [('local_desc','Our stock: high to low'),('amazon_desc','Amazon stock: high to low'),('local_asc','Our stock: low to high'),('amazon_asc','Amazon stock: low to high'),('name','Product name')] %}<option value="{{ id }}"{% if filters.sort == id %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+            <button class="btn btn-outline-primary" type="submit">Apply</button>
+        </form>
+        {% if not snapshot.conditionsChecked %}<p class="listing-review-meta">{{ 'The current refresh will verify which listings are New.' if pending else 'Refresh from Amazon to verify which listings are New.' }}</p>{% endif %}
+        {% if filters.view == 'missing' %}
+        <p class="listing-review-meta">Shows products found in the last scan that have no New listing in one or more checked marketplaces.</p>
+        {% if unchecked_markets %}<p class="listing-review-meta">The last scan has no listing coverage for {{ unchecked_markets|join(', ') }}.</p>{% endif %}
+        {% endif %}
+        <p class="listing-review-meta">Our stock is Importtoys warehouse units. Amazon stock is sellable inventory in new condition from the daily FBA sync. A dash means stock data is unavailable, and ≥ marks a partial total.</p>
+      </div>
+        <div class="listing-review-grid listing-review-columns"><span>Product</span><span>Our stock</span><span>Amazon stock</span><span>{{ 'Missing' if filters.view == 'missing' else 'Issues' }}</span></div>
+        {% for product in products %}
+        {% set product_number = loop.index %}
+        <details class="listing-review-product" id="listing-product-{{ product_number }}"{% if filters.view == 'missing' or open_product == product_number %} open{% endif %}>
+            <summary class="listing-review-grid">
+                <span class="listing-review-title"><strong>{{ product.title }}</strong><small>{{ product.asins|join(' · ') }}</small></span>
+                {% set count = product.missing_markets|length if filters.view == 'missing' else product.issue_count %}
+                <span>{{ units(product.local) }}</span><span>{% if product.partial_stock %}≥ {% endif %}{{ units(product.amazon) }}</span><span><span class="listing-review-count{% if count %} has-issues{% endif %}">{{ count }}</span></span>
+            </summary>
+            <div class="listing-review-offers">
+            {% if filters.view == 'missing' %}
+                <div class="listing-review-offer d-flex flex-wrap gap-2">
+                    {% for market in product.missing_markets %}
+                    <a class="btn btn-outline-primary btn-sm" href="https://sellercentral.{{ markets[market][1] }}/product-search" target="_blank" rel="noopener noreferrer">{{ markets[market][0] }} · Add product</a>
+                    {% endfor %}
+                </div>
+            {% elif product.missing_markets %}
+                <div class="listing-review-offer">
+                    <strong>No New listing found</strong>
+                    <span class="listing-review-meta ms-2">{% for market in product.missing_markets %}{{ markets[market][0] }}{{ ', ' if not loop.last }}{% endfor %}</span>
+                </div>
+            {% endif %}
+            {% for row in product.listings %}
+                <section class="listing-review-offer">
+                    <div class="listing-review-offer-head">
+                        <div><strong>{{ markets[row.market][0] }}</strong><span class="listing-review-sku">{{ row.sku }}</span>
+                        {% if row.active_out_of_stock %}
+                        <span class="badge text-bg-light">Active · out of stock</span>
+                        {% else %}
+                        <span class="badge {{ 'text-bg-success' if 'BUYABLE' in row.status else 'text-bg-secondary' }}">{{ 'Buyable' if 'BUYABLE' in row.status else 'Visible, not buyable' if 'DISCOVERABLE' in row.status else 'Not visible or buyable' }}</span>
+                        {% endif %}
+                        <span class="listing-review-meta">FBA {{ units(amazon_stock([row])) }}</span></div>
+                        <div class="listing-review-offer-links">
+                            <a href="{{ inventory_link(row) }}" target="_blank" rel="noopener noreferrer">Manage listing</a>
+                            <a href="{{ account_health_link(row.market) }}" target="_blank" rel="noopener noreferrer">Account Health</a>
+                            {% if row.watched %}
+                            <a href="{{ url_for('amazon.amazon_listing_watchlist') }}">Watching</a>
+                            {% elif row.can_watch %}
+                            <form method="post" action="{{ url_for('amazon.amazon_listing_watch_add', page=page, **filters) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="market" value="{{ row.market }}">
+                                <input type="hidden" name="sku" value="{{ row.sku }}">
+                                <input type="hidden" name="asin" value="{{ row.asin }}">
+                                <button class="btn btn-outline-primary btn-sm" type="submit">Move to watchlist</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% if row.issues %}
+                    <ul class="listing-review-issues">
+                    {% for issue in row.issues %}
+                        <li>
+                            <strong>{{ issue.severity or 'Issue' }}{% if issue.code %} · {{ issue.code }}{% endif %}</strong>
+                            {{ issue.message or 'Amazon did not return details.' }}
+                            {% if issue.actions %}<small>{{ issue.actions|join(' · ')|replace('_', ' ') }}</small>{% endif %}
+                            {% set code = error_description_code(issue.code) if issue.severity == 'ERROR' else '' %}
+                            {% if code %}
+                            {% set description = descriptions.get(code, '') %}
+                            {% if description %}
+                            <div class="mt-1"><strong>Team description</strong> <span class="text-body-secondary">{{ description }}</span></div>
+                            {% endif %}
+                            <details class="mt-1">
+                                <summary class="link-primary">{{ 'Edit description' if description else 'Add description' }}</summary>
+                                <form class="mt-2 mb-2" method="post" action="{{ url_for('amazon.amazon_listing_error_description', page=page, **filters) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="code" value="{{ code }}">
+                                    <input type="hidden" name="product_number" value="{{ product_number }}">
+                                    <label class="d-block">Shared description for error {{ code }}
+                                        <textarea class="form-control my-1" name="description" rows="2" maxlength="{{ max_description_length }}" required>{{ description }}</textarea>
+                                    </label>
+                                    <button class="btn btn-outline-primary btn-sm" type="submit">Save description</button>
+                                    {% if description %}
+                                    <button class="btn btn-outline-secondary btn-sm" name="action" value="remove" type="submit" formnovalidate>Remove description</button>
+                                    {% endif %}
+                                </form>
+                            </details>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                    </ul>
+                    {% else %}<small class="listing-review-meta">No listing issues reported by SP-API.</small>{% endif %}
+                </section>
+            {% endfor %}
+            </div>
+        </details>
+        {% else %}<p class="listing-review-empty">No products match these filters.</p>{% endfor %}
+        {% if page_count > 1 %}<div class="listing-review-pagination" role="navigation" aria-label="Product pages">{% if page > 1 %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('amazon.amazon_gpsr', page=page-1, **filters) }}">Previous</a>{% endif %}<span>Page {{ page }} of {{ page_count }}</span>{% if page < page_count %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('amazon.amazon_gpsr', page=page+1, **filters) }}">Next</a>{% endif %}</div>{% endif %}
+    </section>
+    <p class="listing-review-meta listing-review-footnote">Account Health may show additional requirements. This review checks the SKUs in the synced catalog.</p>
+    {% endif %}
+</main>
+{% endblock %}
+{% block extra_scripts %}<script defer src="{{ url_for('static', filename='js/amazon_listing_review.js', v='2') }}"></script>{% endblock %}

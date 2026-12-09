@@ -1,0 +1,430 @@
+{% extends "base.html" %}
+{% block title %}Issues{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="mb-0">Issues</h2>
+      <div class="text-muted small">Compliance, listings en andere productissues</div>
+    </div>
+
+    <a href="{{ url_for('issue_create') }}" class="btn btn-primary btn-sm">
+    Nieuwe issue
+    </a>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <form method="GET" action="{{ url_for('issues_list') }}" class="row g-2 align-items-end">
+
+        <div class="col-md-2">
+          <label class="form-label">Status</label>
+          <select name="status" class="form-select form-select-sm">
+            <option value="">Alles</option>
+            {% for s in issue_statuses %}
+              <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ issue_status_labels.get(s, s) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label">Type</label>
+          <div class="dropdown w-100">
+            <button class="btn btn-outline-secondary btn-sm dropdown-toggle w-100 text-start"
+                    type="button"
+                    data-bs-toggle="dropdown"
+                    data-bs-auto-close="outside"
+                    aria-expanded="false">
+              {% set selected_type_count = filters.issue_type|length %}
+              {% if selected_type_count %}
+                {{ selected_type_count }} geselecteerd
+              {% else %}
+                Alles
+              {% endif %}
+            </button>
+            <div class="dropdown-menu p-2 shadow-sm" style="min-width: 220px;">
+              {% for t in issue_types %}
+              <div class="form-check">
+                <input class="form-check-input issue-type-filter"
+                       type="checkbox"
+                       value="{{ t }}"
+                       name="issue_type"
+                       id="issue-type-{{ loop.index }}"
+                       {% if t in filters.issue_type %}checked{% endif %}>
+                <label class="form-check-label" for="issue-type-{{ loop.index }}">{{ issue_type_labels.get(t, t) }}</label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">Toegewezen aan</label>
+            <div class="dropdown w-100">
+              <button class="btn btn-outline-secondary btn-sm dropdown-toggle w-100 text-start"
+                      type="button"
+                      data-bs-toggle="dropdown"
+                      data-bs-auto-close="outside"
+                      aria-expanded="false">
+                {% set selected_assignee_count = filters.assigned_to|length %}
+                {% if selected_assignee_count %}
+                  {{ selected_assignee_count }} geselecteerd
+                {% else %}
+                  Alles
+                {% endif %}
+              </button>
+              <div class="dropdown-menu p-2 shadow-sm" style="min-width: 220px;">
+                <div class="form-check">
+                  <input class="form-check-input issue-assignee-filter"
+                         type="checkbox"
+                         value="unassigned"
+                         name="assigned_to"
+                         id="assigned-unassigned"
+                         {% if "unassigned" in filters.assigned_to %}checked{% endif %}>
+                  <label class="form-check-label" for="assigned-unassigned">Niet toegewezen</label>
+                </div>
+                {% for a in assignees %}
+                <div class="form-check">
+                  <input class="form-check-input issue-assignee-filter"
+                         type="checkbox"
+                         value="{{ a.assigned_to }}"
+                         name="assigned_to"
+                         id="assigned-{{ a.assigned_to }}"
+                         {% if a.assigned_to|string in filters.assigned_to %}checked{% endif %}>
+                  <label class="form-check-label" for="assigned-{{ a.assigned_to }}">{{ a.assigned_to_name }}</label>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label">Waardevol</label>
+          <select name="worth_solving" class="form-select form-select-sm">
+            <option value="">Alles</option>
+            <option value="1" {% if filters.worth_solving == "1" %}selected{% endif %}>Ja</option>
+            <option value="0" {% if filters.worth_solving == "0" %}selected{% endif %}>Nee</option>
+          </select>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label">Marketplace</label>
+          <div class="dropdown w-100">
+            <button class="btn btn-outline-secondary btn-sm dropdown-toggle w-100 text-start"
+                    type="button"
+                    data-bs-toggle="dropdown"
+                    data-bs-auto-close="outside"
+                    aria-expanded="false">
+              {% set selected_marketplace_count = filters.marketplace_id|length %}
+              {% if selected_marketplace_count %}
+                {{ selected_marketplace_count }} geselecteerd
+              {% else %}
+                Alles
+              {% endif %}
+            </button>
+            <div class="dropdown-menu p-2 shadow-sm" style="min-width: 280px; max-height: 380px; overflow:auto;">
+              <div class="d-flex gap-1 mb-2">
+                <button type="button" class="btn btn-outline-primary btn-sm issue-marketplace-region" data-region="EU">EU</button>
+                <button type="button" class="btn btn-outline-primary btn-sm issue-marketplace-region" data-region="NA">NA</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm issue-marketplace-clear ms-auto">Wissen</button>
+              </div>
+              {% for m in marketplaces %}
+              <div class="form-check">
+                <input class="form-check-input issue-marketplace-filter"
+                       type="checkbox"
+                       value="{{ m.id }}"
+                       name="marketplace_id"
+                       id="marketplace-{{ m.code }}"
+                       data-region="{{ m.region }}"
+                       {% if m.id in filters.marketplace_id %}checked{% endif %}>
+                <label class="form-check-label" for="marketplace-{{ m.code }}">
+                  {{ m.country }} <span class="text-muted small">({{ m.code }})</span>
+                </label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label">Amazon case</label>
+          <select name="amazon_case_present" class="form-select form-select-sm">
+            <option value="">Alles</option>
+            <option value="yes" {% if filters.amazon_case_present == "yes" %}selected{% endif %}>Ja</option>
+            <option value="no" {% if filters.amazon_case_present == "no" %}selected{% endif %}>Nee</option>
+          </select>
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Product zoeken</label>
+          <input type="search"
+                 name="product_query"
+                 class="form-control form-control-sm issue-product-search"
+                 value="{{ filters.product_query }}"
+                 placeholder="Titel, product-ID, ASIN, US ASIN, barcode of modelnummer">
+        </div>
+
+        <div class="col-md-2">
+          <div class="form-check mt-2">
+            <input class="form-check-input"
+                   type="checkbox"
+                   name="unresolved_only"
+                   value="1"
+                   id="unresolved_only"
+                   {% if filters.unresolved_only == "1" %}checked{% endif %}>
+            <label class="form-check-label" for="unresolved_only">
+              Alleen openstaande
+            </label>
+          </div>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label">Sorteren op</label>
+          <select name="sort" class="form-select form-select-sm">
+            {% for value, label in issue_sort_options %}
+              <option value="{{ value }}" {% if filters.sort == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-primary btn-sm">Filteren</button>
+          <a href="{{ url_for('issues_list') }}" class="btn btn-outline-secondary btn-sm">Resetten</a>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <div class="card" id="issues-results-card">
+    <div class="card-body table-responsive">
+
+      <table class="table table-sm table-striped table-hover align-middle">
+        <thead>
+          <tr>
+            <th>Titel</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Prioriteit</th>
+            <th>Toegewezen</th>
+            <th>Product</th>
+            <th>Marketplace</th>
+            <th>ASIN</th>
+            <th>Amazon case</th>
+            <th>Waardevol</th>
+            <th>Deadline</th>
+            <th>Bijgewerkt</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for issue in issues %}
+          <tr>
+
+            <td>
+              <a href="{{ url_for('issue_detail', issue_id=issue.issue_id) }}" class="fw-semibold">
+                {{ issue.title }}
+              </a>
+              {% if issue.ai_diagnosis_status == 'completed' %}
+                <span class="badge bg-info text-dark ms-1">AI-diagnose</span>
+              {% elif issue.ai_diagnosis_status == 'pending' %}
+                <span class="badge bg-light text-dark ms-1">Diagnose in wachtrij</span>
+              {% elif issue.ai_diagnosis_status == 'running' %}
+                <span class="badge bg-info text-dark ms-1">AI onderzoekt</span>
+              {% elif issue.ai_diagnosis_status == 'failed' %}
+                <span class="badge bg-danger ms-1">Diagnose mislukt</span>
+              {% endif %}
+            </td>
+
+            <td>{{ issue_type_labels.get(issue.issue_type, issue.issue_type) }}</td>
+
+            <td>
+              <span class="badge bg-secondary">
+                {{ issue_status_labels.get(issue.status, issue.status) }}
+              </span>
+            </td>
+
+            <td>
+              {% if issue.priority == 4 %}
+                <span class="badge bg-danger">kritiek</span>
+              {% elif issue.priority == 3 %}
+                <span class="badge bg-warning text-dark">hoog</span>
+              {% elif issue.priority == 2 %}
+                <span class="badge bg-info text-dark">middel</span>
+              {% elif issue.priority == 1 %}
+                <span class="badge bg-light text-dark">laag</span>
+              {% else %}
+                <span class="badge bg-secondary">{{ issue.priority }}</span>
+              {% endif %}
+            </td>
+
+            <td>{{ issue.assigned_to_name or "-" }}</td>
+
+            <td style="min-width: 260px;">
+              {% if issue.idProductInfo %}
+                <a href="{{ url_for('product_detail', idProductInfo=issue.idProductInfo) }}">
+                  {{ issue.product_title or issue.idProductInfo }}
+                </a>
+              {% else %}
+                {{ issue.product_title or "-" }}
+              {% endif %}
+            </td>
+
+            <td>{{ issue.marketplace_labels or "-" }}</td>
+
+            <td>{{ issue.asin or "-" }}</td>
+
+            <td>{{ issue.amazon_case_id or "-" }}</td>
+
+            <td>
+              {% if issue.worth_solving == 1 %}
+                <span class="badge bg-success">ja</span>
+              {% elif issue.worth_solving == 0 %}
+                <span class="badge bg-danger">nee</span>
+              {% else %}
+                <span class="badge bg-secondary">?</span>
+              {% endif %}
+            </td>
+
+            <td>{{ issue.due_date or "-" }}</td>
+            <td>{{ issue.updated_at or "-" }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="12" class="text-muted text-center py-4">
+              Geen issues gevonden.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const storageKey = "issues_last_filter_url";
+  const form = document.querySelector('form[action="{{ url_for("issues_list") }}"]');
+
+  if (!form) return;
+
+  const currentUrl = window.location.pathname + window.location.search;
+  const hasFilters = window.location.search.length > 0;
+
+  if (hasFilters) {
+    localStorage.setItem(storageKey, currentUrl);
+  }
+
+  if (!hasFilters) {
+    const lastUrl = localStorage.getItem(storageKey);
+    if (lastUrl && lastUrl !== currentUrl) {
+      window.location.href = lastUrl;
+      return;
+    }
+  }
+
+  form.addEventListener("submit", function () {
+    const params = new URLSearchParams(new FormData(form));
+    localStorage.setItem(storageKey, window.location.pathname + "?" + params.toString());
+  });
+
+  const resetLink = document.querySelector('a[href="{{ url_for("issues_list") }}"]');
+  if (resetLink) {
+    resetLink.addEventListener("click", function () {
+      localStorage.removeItem(storageKey);
+    });
+  }
+
+  const productSearch = form.querySelector(".issue-product-search");
+  let productSearchTimer = null;
+  let productSearchController = null;
+  if (productSearch) {
+    productSearch.addEventListener("input", function () {
+      clearTimeout(productSearchTimer);
+      productSearchTimer = setTimeout(function () {
+        const params = new URLSearchParams(new FormData(form));
+        const targetUrl = window.location.pathname + "?" + params.toString();
+        localStorage.setItem(storageKey, targetUrl);
+        history.replaceState(null, "", targetUrl);
+
+        if (productSearchController) {
+          productSearchController.abort();
+        }
+        productSearchController = new AbortController();
+
+        fetch(targetUrl, {
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+          signal: productSearchController.signal
+        })
+          .then(response => response.text())
+          .then(html => {
+            const doc = new DOMParser().parseFromString(html, "text/html");
+            const nextResults = doc.querySelector("#issues-results-card");
+            const currentResults = document.querySelector("#issues-results-card");
+            if (nextResults && currentResults) {
+              currentResults.innerHTML = nextResults.innerHTML;
+            }
+          })
+          .catch(error => {
+            if (error.name !== "AbortError") {
+              console.error("Issue product search failed:", error);
+            }
+          });
+      }, 350);
+    });
+  }
+
+  const assigneeChecks = Array.from(document.querySelectorAll(".issue-assignee-filter"));
+  const assigneeButton = document.querySelector(".issue-assignee-filter")?.closest(".dropdown")?.querySelector(".dropdown-toggle");
+  function updateAssigneeButtonLabel() {
+    if (!assigneeButton) return;
+    const checked = assigneeChecks.filter(input => input.checked);
+    assigneeButton.textContent = checked.length ? `${checked.length} geselecteerd` : "Alles";
+  }
+  assigneeChecks.forEach(input => input.addEventListener("change", updateAssigneeButtonLabel));
+  updateAssigneeButtonLabel();
+
+  const typeChecks = Array.from(document.querySelectorAll(".issue-type-filter"));
+  const typeButton = document.querySelector(".issue-type-filter")?.closest(".dropdown")?.querySelector(".dropdown-toggle");
+  function updateTypeButtonLabel() {
+    if (!typeButton) return;
+    const checked = typeChecks.filter(input => input.checked);
+    typeButton.textContent = checked.length ? `${checked.length} geselecteerd` : "Alles";
+  }
+  typeChecks.forEach(input => input.addEventListener("change", updateTypeButtonLabel));
+  updateTypeButtonLabel();
+
+  const marketplaceChecks = Array.from(document.querySelectorAll(".issue-marketplace-filter"));
+  const marketplaceDropdown = document.querySelector(".issue-marketplace-filter")?.closest(".dropdown");
+  const marketplaceButton = marketplaceDropdown?.querySelector(".dropdown-toggle");
+  function updateMarketplaceButtonLabel() {
+    if (!marketplaceButton) return;
+    const checked = marketplaceChecks.filter(input => input.checked);
+    marketplaceButton.textContent = checked.length ? `${checked.length} geselecteerd` : "Alles";
+  }
+  marketplaceChecks.forEach(input => input.addEventListener("change", updateMarketplaceButtonLabel));
+  marketplaceDropdown?.querySelectorAll(".issue-marketplace-region").forEach(button => {
+    button.addEventListener("click", function () {
+      const region = this.dataset.region;
+      marketplaceChecks.forEach(input => {
+        input.checked = input.dataset.region === region;
+      });
+      updateMarketplaceButtonLabel();
+    });
+  });
+  marketplaceDropdown?.querySelector(".issue-marketplace-clear")?.addEventListener("click", function () {
+    marketplaceChecks.forEach(input => {
+      input.checked = false;
+    });
+    updateMarketplaceButtonLabel();
+  });
+  updateMarketplaceButtonLabel();
+});
+</script>
+{% endblock %}

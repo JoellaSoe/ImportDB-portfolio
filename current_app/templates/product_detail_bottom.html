@@ -1,0 +1,381 @@
+<!-- product_detail_bottom.html -->
+<!-- Included by product_detail.html -->
+
+<!-- Purchase History Section -->
+<div class="row mt-4">
+  <div class="col-12">
+    <h3>Aankopen</h3>
+    {% if purchase_history %}
+    <table class="table table-bordered">
+      <thead>
+        <tr>
+          <th>Date of Purchase</th>
+          <th>Date Received</th>
+          <th>Quantity Ordered</th>
+          <th>Quantity Received</th>
+          <th>Price per Unit</th>
+          <th>Currency</th>
+          <th>Location</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in purchase_history %}
+        <tr>
+          <td>{{ p.date_of_purchase.strftime('%Y-%m-%d') if p.date_of_purchase else '—' }}</td>
+          <td>
+            {% if p.received_date %}
+              {{ p.received_date.strftime('%Y-%m-%d') }}
+            {% else %}
+              &ndash;
+            {% endif %}
+          </td>
+          <td>{{ p.quantity_ordered }}</td>
+          <td>
+            {% if p.total_quantity_received %}
+              {{ p.total_quantity_received }}
+            {% endif %}
+          </td>
+          <td>{{ "%.2f"|format(p.price_per_unit) if p.price_per_unit is not none else '—' }}</td>
+          <td>{{ p.currency }}</td>
+          <td>{{ p.location }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>No purchase history available for this product.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if amazon_shipments or container_lines %}
+<div class="product-shipments mt-4 border-top pt-3">
+  <h3>FBAs</h3>
+
+  <div class="d-flex flex-wrap gap-4 mb-3">
+    <div><strong>Total EU Sent:</strong> {{ total_eu }}</div>
+    <div><strong>Total UK Sent:</strong> {{ total_uk }}</div>
+    <div><strong>Total US Sent:</strong> {{ total_us }}</div>
+    <div><strong>In Active Container Lines:</strong> {{ total_container_items }}</div>
+    <div><strong>Grand Total:</strong> {{ total_fba_items }}</div>
+  </div>
+
+  {% if amazon_shipments %}
+  <table class="table table-striped mt-3">
+    <thead>
+      <tr>
+        <th>Confirmation ID</th>
+        <th># Boxes</th>
+        <th>Item Amount</th>
+        <th>Destination</th>
+        <th>Date</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for sh in amazon_shipments %}
+      <tr>
+        <td>{{ sh.shipment_confirmation_id }}</td>
+        <td>{{ sh.box_count if sh.box_count is not none else '&ndash;'|safe }}</td>
+        <td>{{ sh.item_amount }}</td>
+        <td>{{ sh.destination_region }}</td>
+        <td>{{ sh.shipment_date.strftime('%Y-%m-%d') if sh.shipment_date else '&ndash;'|safe }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if container_lines %}
+  <h4 class="mt-4">USA Container Lines</h4>
+  <div class="table-responsive">
+    <table class="table table-sm table-striped align-middle mt-2">
+      <thead>
+        <tr>
+          <th>Container</th>
+          <th>Item Amount</th>
+          <th>Cartons</th>
+          <th>Pallet</th>
+          <th>Status</th>
+          <th>Added</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for line in container_lines %}
+        <tr>
+          <td>
+            <a href="{{ url_for('container_import_ui_view', upload_id=line.upload_id) }}">
+              {{ line.container_name or ('Container #' ~ line.upload_id) }}
+            </a>
+            {% if line.mixed_box_id %}
+              <span class="text-muted small">(mixed box)</span>
+            {% endif %}
+            {% if line.reference_number %}
+              <div class="text-muted small">Reference: {{ line.reference_number }}</div>
+            {% endif %}
+          </td>
+          <td>{{ line.item_amount }}</td>
+          <td>{{ line.cartons if line.cartons is not none else '&ndash;'|safe }}</td>
+          <td>{{ line.palletletter or '&ndash;'|safe }}</td>
+          <td>{{ (line.shipping_status or 'unknown')|replace('_', ' ')|title }}</td>
+          <td>{{ line.uploaded_at.strftime('%Y-%m-%d') if line.uploaded_at else '&ndash;'|safe }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- KEEPPA PRICE HISTORY GRAPH -->
+<div class="row mt-4">
+    <div class="col-12">
+        <h3>Price History (Keepa)</h3>
+        {% if true %}
+        <div class="mb-3 p-3 border rounded bg-light">
+            <strong>Est. 90 day Units Sold (Keepa rank drops):</strong>
+            <span id="keepaMonthlySold">Loading...</span>
+        </div>
+        {% endif %}
+        {% if true %}
+        <div class="mb-3 p-3 border rounded bg-light">
+            {% if last_buybox %}
+                <div><strong>Last BuyBox:</strong><span id="keepaLastBuybox">Loading...</span></div>
+            {% endif %}
+            {% if avg_buybox %}
+                <div><strong>Average BuyBox:</strong><span id="keepaAvgBuybox">Loading...</span></div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="row mb-4 mt-4">
+          <div class="col-12">
+            <label for="keepa_domain_picker" class="form-label">Keepa Domain:</label>
+            <select id="keepa_domain_picker" class="form-select select2-marketplace">
+              <option value="3"  {% if keepa_domain == 3 %}selected{% endif %}>Amazon.de (Germany)</option>
+              <option value="1"  {% if keepa_domain == 1 %}selected{% endif %}>Amazon.com (US)</option>
+              <option value="2"  {% if keepa_domain == 2 %}selected{% endif %}>Amazon.co.uk (UK)</option>
+              <option value="4"  {% if keepa_domain == 4 %}selected{% endif %}>Amazon.fr (France)</option>
+              <option value="5"  {% if keepa_domain == 5 %}selected{% endif %}>Amazon.co.jp (Japan)</option>
+              <option value="6"  {% if keepa_domain == 6 %}selected{% endif %}>Amazon.ca (Canada)</option>
+              <option value="8"  {% if keepa_domain == 8 %}selected{% endif %}>Amazon.it (Italy)</option>
+              <option value="9"  {% if keepa_domain == 9 %}selected{% endif %}>Amazon.es (Spain)</option>
+              <option value="10" {% if keepa_domain == 10 %}selected{% endif %}>Amazon.in (India)</option>
+              <option value="11" {% if keepa_domain == 11 %}selected{% endif %}>Amazon.com.mx (Mexico)</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="refreshKeepaBtn" class="btn btn-secondary mb-3">
+          Refresh Keepa Data
+        </button>
+
+        {% set hasKeepa = (
+            keepaGraph.amazon|length +
+            keepaGraph.new|length +
+            keepaGraph.used|length +
+            keepaGraph.rank|length +
+            keepaGraph.buybox|length
+        ) > 0 %}
+
+        {% if true %}
+
+
+        <div id="keepaProductRanges" class="mb-2">
+            <button data-range="1D">1D</button>
+            <button data-range="1W">1W</button>
+            <button data-range="1M">1M</button>
+            <button data-range="3M" class="active">3M</button>
+            <button data-range="1Y">1Y</button>
+            <button data-range="ALL">ALL</button>
+        </div>
+
+        <div id="keepaProductRangeLabel" class="mb-2 fw-bold" style="font-size: 16px;">
+          Showing last 3 months
+        </div>
+
+        <canvas id="keepaProductChart" height="120"></canvas>
+
+        {% else %}
+            <p>No Keepa data available for this product.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Marketplace Picker -->
+<div class="row mb-4 mt-5">
+  <div class="col-12">
+    <label for="marketplace_picker" class="form-label">Select Amazon Marketplace:</label>
+    <select id="marketplace_picker" name="marketplace" class="form-select select2-marketplace">
+      {% set mps = {'DE':'Germany','UK':'United Kingdom','FR':'France','ES':'Spain','IT':'Italy','NL':'Netherlands','BE':'Belgium','SE':'Sweden','TR':'Turkey','PL':'Poland'} %}
+      {% for code,label in mps.items() %}
+      <option value="{{ code }}" {% if code == marketplace %}selected{% endif %}>
+        {{ label }} ({{ code }})
+      </option>
+      {% endfor %}
+    </select>
+  </div>
+</div>
+
+<!-- Amazon Catalog Info -->
+<div class="row">
+  <div class="col-12">
+    <div class="AmazonCatalog">
+      <h2>Amazon Catalog Info ({{ marketplace }})</h2>
+      {% if catalog_data %}
+        {% for cat in catalog_data %}
+          <p><strong>ASIN:</strong> {{ cat.asin }}</p>
+          <p><strong>Item Name:</strong> {{ cat.item_name }}</p>
+          <p><strong>Brand:</strong> {{ cat.brand }}</p>
+          <p><strong>Adult Product?:</strong> {{ 'Yes' if cat.adult_product else 'No' }}</p>
+        {% endfor %}
+      {% else %}
+        <p>No catalog data available for this ASIN on {{ marketplace }}.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Amazon Listings -->
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="AmazonListings">
+      <h2>Our Amazon Listings ({{ marketplace }})</h2>
+      {% if listings_data and listings_data|length > 0 %}
+        {% for listing in listings_data %}
+        <div class="listing-card border p-2 mb-3">
+          <h4>SKU: {{ listing.seller_sku }}</h4>
+          <p>Offer ID: {{ listing.offer_id }}</p>
+          <p>Fulfillment Channel: {{ listing.fulfillment_channel }}</p>
+          <p>Condition: {{ listing.offer_condition }}</p>
+          <p>Listing Price (Our Offer): {{ listing.listing_price }} {{ listing.currency_code }}</p>
+          <p>Shipping Price: {{ listing.shipping_price }} {{ listing.currency_code }}</p>
+          <p>FBA Fees: {{ listing.fba_fees }} {{ listing.currency_code }}</p>
+          <p>Referral Fee: {{ listing.referral_fee }} {{ listing.currency_code }}</p>
+          <p>Total Inventory: {{ listing.inventory_total }}</p>
+          <p>Inbound Inventory: {{ listing.inventory_inbound }}</p>
+          <p>Condition Note: {{ listing.condition_note }}</p>
+          <p>Buy Box?: {{ 'Yes' if listing.is_buy_box == 1 else 'No' }}</p>
+          {% if listing.is_buy_box == 0 %}
+          <p class="text-warning">Another listing has the Buy Box at {{ listing.buy_box_price }} {{ listing.currency_code }}</p>
+          {% endif %}
+        </div>
+        {% endfor %}
+      {% else %}
+        <p>No Amazon listing data for this product on {{ marketplace }}.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Amazon Sales Data -->
+<div class="row mt-5">
+  <div class="col-12">
+    <div class="AmazonSalesData">
+      <h2>Sales Data (order_metrics)</h2>
+
+      <!-- Filter Form -->
+      <form id="salesDataForm" method="GET" action="" class="mb-3">
+        <input type="hidden" name="marketplace" value="{{ marketplace }}">
+        <div class="mb-3">
+          <label for="period" class="form-label">Period:</label>
+          <select name="period" id="period" class="form-select" onchange="toggleCustomRange(this.value)">
+            <option value="past_day"      {% if period=='past_day' %}selected{% endif %}>Past Day</option>
+            <option value="past_week"     {% if period=='past_week' %}selected{% endif %}>Past Week</option>
+            <option value="past_month"    {% if period=='past_month' %}selected{% endif %}>Past Month</option>
+            <option value="past_3_months" {% if period=='past_3_months' %}selected{% endif %}>Past 3 Months</option>
+            <option value="past_6_months" {% if period=='past_6_months' %}selected{% endif %}>Past 6 Months</option>
+            <option value="past_year"     {% if period=='past_year' %}selected{% endif %}>Past Year</option>
+            <option value="all_time"      {% if period=='all_time' %}selected{% endif %}>All Time</option>
+            <option value="custom"        {% if period=='custom' %}selected{% endif %}>Custom</option>
+          </select>
+        </div>
+
+        <!-- SKU Filtering -->
+        <div class="mb-3">
+          <label for="sku" class="form-label">SKU ID (Optional):</label>
+          <select name="sku" id="sku" class="form-select">
+            <option value="">-- Select SKU --</option>
+            {% for sku_item in skus_data %}
+              <option value="{{ sku_item.sku_id }}" {% if sku_item.sku_id == sku|int %}selected{% endif %}>
+                {{ sku_item.seller_sku }} (ID: {{ sku_item.sku_id }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Custom Date Inputs -->
+        <div id="customRangeInputs" style="display: {% if period=='custom' %}block{% else %}none{% endif %}; margin-top:10px;">
+          <div class="mb-3">
+            <label for="custom_start" class="form-label">Start Date:</label>
+            <input type="date" name="custom_start" id="custom_start" class="form-control" value="{{ custom_start }}">
+          </div>
+          <div class="mb-3">
+            <label for="custom_end" class="form-label">End Date:</label>
+            <input type="date" name="custom_end" id="custom_end" class="form-control" value="{{ custom_end }}">
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Filter</button>
+      </form>
+
+      <!-- Sales Data Table -->
+      {% if sales_data and sales_data|length > 0 %}
+      <table class="table table-striped">
+        <thead>
+          <tr>
+            <th>SKU ID</th>
+            <th>Order Count</th>
+            <th>Order Item Count</th>
+            <th>Units Sold</th>
+            <th>Total Sales</th>
+          </tr>
+        </thead>
+        <tbody id="salesDataTableBody">
+          {% for row in sales_data %}
+          <tr>
+            <td>{{ row.sku_id }}</td>
+            <td>{{ row.order_count }}</td>
+            <td>{{ row.order_item_count }}</td>
+            <td>{{ row.unit_count }}</td>
+            <td>{{ "%.2f"|format(row.total_sales) }} EUR</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p>No sales data available for this product.</p>
+      {% endif %}
+
+      <!-- Chart -->
+      <canvas id="salesBarChart" width="800" height="400" style="margin-top:20px;"></canvas>
+    </div>
+  </div>
+</div>
+
+
+
+<!-- Hidden product info for JS -->
+<div id="productInfo"
+     data-product-id="{{ product.idProductInfo }}"
+     data-asin="{{ product.ASIN }}"
+     data-marketplace-id="{{ marketplace_id }}"
+     data-keepa-domain="{{ keepa_domain }}">
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/luxon"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon"></script>
+<!-- Full JavaScript -->
+<script>
+    window.PRODUCT_DETAIL_CONFIG = {
+      productId: {{ product.idProductInfo|int }},
+      asin: {{ product.ASIN|tojson }},
+      marketplace: {{ marketplace|tojson }},
+      marketplaceId: {{ marketplace_id|tojson }},
+      keepaDomain: {{ keepa_domain|int }},
+      period: {{ period|tojson }},
+      currency: {{ currency|tojson }}
+    };
+</script>
+
+<script src="{{ url_for('static', filename='js/product_detail_bottom.js') }}"></script>

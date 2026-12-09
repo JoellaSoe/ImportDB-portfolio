@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}Issue aanmaken{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="mb-0">Issue aanmaken</h2>
+      <div class="text-muted small">Maak een niet-toegewezen issue aan, met of zonder gekoppeld product</div>
+    </div>
+
+    <a href="{{ url_for('issues_list') }}" class="btn btn-outline-secondary btn-sm">
+      Terug naar issues
+    </a>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header fw-bold">1. Optioneel product zoeken</div>
+    <div class="card-body">
+      <form method="GET" action="{{ url_for('issue_create') }}" class="row g-2">
+        <div class="col-md-9">
+          <input type="text"
+                 name="product_query"
+                 class="form-control"
+                 value="{{ product_query }}"
+                 placeholder="Zoek op product-ID, ASIN, barcode of titel">
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-primary w-100">Product zoeken</button>
+        </div>
+      </form>
+
+      <div class="text-muted small mt-2">
+        Je kunt ook een issue aanmaken zonder product te selecteren.
+      </div>
+    </div>
+  </div>
+
+  <form method="POST" action="{{ url_for('issue_create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="product_query" value="{{ product_query }}">
+
+    <div class="card mb-3">
+      <div class="card-header fw-bold">2. Product koppelen</div>
+      <div class="card-body">
+
+        <div class="form-check border rounded p-2 mb-2 bg-light">
+          <input class="form-check-input ms-1"
+                 type="radio"
+                 name="idProductInfo"
+                 id="product_none"
+                 value=""
+                 {% if not product_results %}checked{% endif %}>
+
+          <label class="form-check-label ms-4" for="product_none">
+            <strong>Geen product gekoppeld</strong><br>
+            <span class="text-muted small">
+              Gebruik dit voor leveranciersissues, algemene Amazon-issues, EAN-only producten of producten die nog niet zijn aangemaakt.
+            </span>
+          </label>
+        </div>
+
+        {% if product_results %}
+          {% for product in product_results %}
+          <div class="form-check border rounded p-2 mb-2">
+            <input class="form-check-input ms-1"
+                   type="radio"
+                   name="idProductInfo"
+                   id="product_{{ product.idProductInfo }}"
+                   value="{{ product.idProductInfo }}">
+
+            <label class="form-check-label ms-4" for="product_{{ product.idProductInfo }}">
+              <strong>{{ product.ProductTitle }}</strong><br>
+              <span class="text-muted small">
+                ID: {{ product.idProductInfo }} |
+                ASIN: {{ product.ASIN or "-" }} |
+                US ASIN: {{ product.ASIN_US or "-" }} |
+                Barcode: {{ product.Barcode or "-" }}
+              </span>
+            </label>
+          </div>
+          {% endfor %}
+        {% elif product_query %}
+          <div class="alert alert-warning mb-0">
+            Geen producten gevonden. Je kunt de issue nog steeds zonder gekoppeld product aanmaken.
+          </div>
+        {% endif %}
+
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header fw-bold">3. Details van de issue</div>
+      <div class="card-body">
+
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label">Issue type</label>
+            <select name="issue_type" class="form-select" required>
+              {% for t in issue_types %}
+              <option value="{{ t }}">{{ issue_type_labels.get(t, t) }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label">Status</label>
+            <select name="status" class="form-select" required>
+              {% for s in issue_statuses %}
+              <option value="{{ s }}" {% if s == "new" %}selected{% endif %}>{{ issue_status_labels.get(s, s) }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label">Prioriteit</label>
+            <select name="priority" class="form-select" required>
+              {% for value, label in issue_priorities %}
+              <option value="{{ value }}" {% if value == 1 %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-12">
+            <label class="form-label">Titel</label>
+            <input type="text" name="title" class="form-control" required>
+          </div>
+
+          <div class="col-md-12">
+            <label class="form-label">Omschrijving / notities</label>
+            <textarea name="description"
+                      class="form-control"
+                      rows="4"
+                      placeholder="Beschrijf de issue, Amazon-vraag, escalatienotities, ontbrekende documenten, EAN, leverancierinfo, enz."></textarea>
+          </div>
+
+          <div class="col-md-12">
+            <label class="form-label">Volgende actie</label>
+            <input type="text"
+                   name="next_action"
+                   class="form-control"
+                   placeholder="Voorbeeld: leverancier om testrapport vragen">
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Volgende actie door</label>
+            <input type="text"
+                   name="next_action_by"
+                   class="form-control"
+                   placeholder="Optioneel">
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Amazon case ID</label>
+            <input type="text" name="amazon_case_id" class="form-control">
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Waardevol om op te lossen</label>
+            <select name="worth_solving" class="form-select">
+              <option value="1" selected>Ja</option>
+              <option value="0">Nee</option>
+            </select>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-bold">4. Betrokken marketplaces</span>
+
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSelectAllMarketplaces">Alles selecteren</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="btnClearMarketplaces">Wissen</button>
+          <button type="button" class="btn btn-outline-primary btn-sm btnSelectRegion" data-region="EU">EU selecteren</button>
+          <button type="button" class="btn btn-outline-primary btn-sm btnSelectRegion" data-region="NA">NA selecteren</button>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <div class="row g-2">
+          {% for mp in marketplaces %}
+          <div class="col-6 col-md-4 col-lg-3">
+            <div class="form-check border rounded p-2 h-100">
+              <input class="form-check-input ms-1 marketplace-check"
+                     type="checkbox"
+                     name="affected_marketplaces"
+                     value="{{ mp.id }}"
+                     id="mp_{{ mp.code }}"
+                     data-region="{{ mp.region }}">
+              <label class="form-check-label ms-4" for="mp_{{ mp.code }}">
+                <strong>{{ mp.country }}</strong>
+                <span class="text-muted small">({{ mp.code }})</span>
+              </label>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="text-muted small mt-2">
+          Selecteer alleen de marketplaces waar deze issue relevant is.
+        </div>
+      </div>
+    </div>
+
+    <button type="submit" name="create_issue_submit" value="1" class="btn btn-success">
+      Issue aanmaken
+    </button>
+
+  </form>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const checks = Array.from(document.querySelectorAll(".marketplace-check"));
+
+  const setAll = (checked) => {
+    checks.forEach(cb => cb.checked = checked);
+  };
+
+  document.getElementById("btnSelectAllMarketplaces")?.addEventListener("click", function () {
+    setAll(true);
+  });
+
+  document.getElementById("btnClearMarketplaces")?.addEventListener("click", function () {
+    setAll(false);
+  });
+
+  document.querySelectorAll(".btnSelectRegion").forEach(btn => {
+    btn.addEventListener("click", function () {
+      const region = this.dataset.region;
+      checks.forEach(cb => {
+        cb.checked = cb.dataset.region === region;
+      });
+    });
+  });
+});
+</script>
+{% endblock %}

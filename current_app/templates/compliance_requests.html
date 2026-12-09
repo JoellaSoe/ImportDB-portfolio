@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+
+{% block title %}Compliance Requests{% endblock %}
+
+{% block content %}
+{% with flashes = get_flashed_messages(with_categories=true) %}
+  {% if flashes %}
+    {% for category, message in flashes %}
+      <div class="alert alert-{{ 'danger' if category == 'error' else category }} mb-2">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">Compliance Requests</h2>
+  <div class="d-flex gap-2">
+    {% if test_mode %}
+      <span class="badge text-bg-warning align-self-center">Test mode: {{ test_recipient }}</span>
+    {% endif %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('compliance_requests', sync=1) }}">Sync replies</a>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header fw-bold">Send request for existing product</div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('compliance_request_send') }}" class="row g-3 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-md-5">
+        <label class="form-label">Product</label>
+        <select class="form-select select2-large" id="compliance_product_id" name="idProductInfo" required style="width: 100%;">
+          <option value="">Select product</option>
+          {% for p in products_for_form %}
+            <option value="{{ p.idProductInfo }}">
+              {{ p.ASIN or '-' }} - {{ p.ProductTitle or '-' }} - {{ p.Modelnumber or '-' }} - {{ p.Barcode or '-' }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Supplier</label>
+        <select class="form-select" name="supplier_alias" required>
+          <option value="">Select supplier</option>
+          {% for c in contacts %}
+            <option value="{{ c.supplier_alias }}">
+              {{ c.canonical_supplier_name }} ({{ c.supplier_alias }}) - {{ c.recipient_email }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="allow_resend" value="1" id="allow_resend">
+          <label class="form-check-label" for="allow_resend">Resend if already requested</label>
+        </div>
+      </div>
+      <div class="col-md-12">
+        <button class="btn btn-primary w-100">Send compliance request</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<form method="GET" class="card mb-4">
+  <div class="card-header fw-bold">Filters</div>
+  <div class="card-body">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label">Search</label>
+        <input class="form-control" name="q" value="{{ filters.q }}" placeholder="Model, ASIN, title, code">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Supplier</label>
+        <select class="form-select" name="supplier">
+          <option value="">All</option>
+          {% for s in suppliers %}
+            <option value="{{ s.canonical_supplier_name }}" {% if filters.supplier == s.canonical_supplier_name %}selected{% endif %}>
+              {{ s.canonical_supplier_name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Status</label>
+        <select class="form-select" name="status">
+          <option value="">All</option>
+          {% for s in ['draft', 'sent', 'failed', 'reply_received'] %}
+            <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Replies</label>
+        <select class="form-select" name="reply">
+          <option value="">All</option>
+          <option value="with_reply" {% if filters.reply == 'with_reply' %}selected{% endif %}>With reply</option>
+          <option value="no_reply" {% if filters.reply == 'no_reply' %}selected{% endif %}>No reply</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Files</label>
+        <select class="form-select" name="files">
+          <option value="">All</option>
+          <option value="unclassified" {% if filters.files == 'unclassified' %}selected{% endif %}>Unclassified</option>
+        </select>
+      </div>
+      <div class="col-md-1">
+        <button class="btn btn-primary w-100">Apply</button>
+      </div>
+    </div>
+  </div>
+</form>
+
+<div class="card mb-4">
+  <div class="card-header fw-bold">Received documents to classify</div>
+  <div class="card-body">
+    {% if attachments %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th>Received</th>
+              <th>Product</th>
+              <th>Supplier</th>
+              <th>File</th>
+              <th>Classify</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in attachments %}
+            <tr>
+              <td class="text-muted small">{{ a.received_at or a.created_at }}</td>
+              <td>
+                <a href="{{ url_for('product_detail', idProductInfo=a.idProductInfo) }}">{{ a.ProductTitle or a.idProductInfo }}</a>
+                <div class="text-muted small">{{ a.Modelnumber or '' }} {{ a.ASIN or '' }}</div>
+                <div class="text-muted small">{{ a.request_code }}</div>
+              </td>
+              <td>{{ a.canonical_supplier_name }}</td>
+              <td>
+                <div>{{ a.filename or 'attachment' }}</div>
+                <div class="text-muted small">{{ a.content_type or '' }} {{ a.size_bytes or '' }}</div>
+                <div class="d-flex gap-2 mt-1">
+                  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('compliance_attachment_download', queue_id=a.id) }}">Download</a>
+                  <form method="POST"
+                        action="{{ url_for('compliance_attachment_dismiss', queue_id=a.id) }}"
+                        onsubmit="return confirm('Dismiss this attachment from the compliance queue?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-outline-danger btn-sm">Dismiss</button>
+                  </form>
+                </div>
+              </td>
+              <td>
+                <form method="POST"
+                      action="{{ url_for('compliance_attachment_classify', queue_id=a.id) }}"
+                      class="d-flex gap-2 compliance-classify-form"
+                      data-has-uploaded-images="{{ 1 if a.has_uploaded_images else 0 }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <select class="form-select form-select-sm compliance-classify-select" name="doc_type" required>
+                    <option value="">Document type</option>
+                    {% for key, label in doc_types.items() %}
+                      <option value="{{ key }}">{{ label }}</option>
+                    {% endfor %}
+                    <option value="{{ image_doc_type }}"
+                            data-existing-image="{{ 1 if a.has_uploaded_images else 0 }}"
+                            data-label="{{ image_doc_label }}">{{ image_doc_label }}</option>
+                  </select>
+                  <button class="btn btn-primary btn-sm">Classify</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="text-muted">No unclassified compliance attachments.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header fw-bold">Request log</div>
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-striped align-middle">
+        <thead>
+          <tr>
+            <th>Request</th>
+            <th>Product</th>
+            <th>Supplier</th>
+            <th>Status</th>
+            <th>Sends</th>
+            <th>Replies</th>
+            <th>Files</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ r.request_code }}</div>
+              <div class="text-muted small">Created {{ r.created_at }}</div>
+              {% if r.sent_at %}<div class="text-muted small">Sent {{ r.sent_at }}</div>{% endif %}
+              {% if r.last_reply_at %}<div class="text-muted small">Reply {{ r.last_reply_at }}</div>{% endif %}
+            </td>
+            <td>
+              <a href="{{ url_for('product_detail', idProductInfo=r.idProductInfo) }}">{{ r.ProductTitle or r.idProductInfo }}</a>
+              <div class="text-muted small">Model: {{ r.Modelnumber or '-' }}</div>
+              <div class="text-muted small">ASIN: {{ r.ASIN or '-' }}</div>
+            </td>
+            <td>
+              {{ r.canonical_supplier_name }}
+              <div class="text-muted small">{{ r.recipient_email }}</div>
+            </td>
+            <td>
+              <span class="badge text-bg-{{ 'success' if r.status == 'reply_received' else 'primary' if r.status == 'sent' else 'danger' if r.status == 'failed' else 'secondary' }}">
+                {{ r.status }}
+              </span>
+              {% if r.error_message %}
+                <div class="text-danger small">{{ r.error_message }}</div>
+              {% endif %}
+            </td>
+            <td>{{ r.send_count }}</td>
+            <td>{{ r.email_count }}</td>
+            <td>
+              {{ r.attachment_count }}
+              {% if r.unclassified_count %}
+                <span class="badge text-bg-warning">{{ r.unclassified_count }} unclassified</span>
+              {% endif %}
+              {% if r.skipped_zip_count %}
+                <span class="badge text-bg-danger">{{ r.skipped_zip_count }} ZIP skipped</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+          {% if not rows %}
+          <tr><td colspan="7" class="text-muted">No compliance requests found.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header fw-bold">Linked reply emails</div>
+  <div class="card-body">
+    {% if emails %}
+      <div class="accordion" id="complianceEmailAccordion">
+        {% for e in emails %}
+          <div class="accordion-item">
+            <h2 class="accordion-header" id="emailHeading{{ e.uid }}">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#emailCollapse{{ e.uid }}">
+                <div class="w-100">
+                  <div class="d-flex justify-content-between gap-3">
+                    <strong>{{ e.subject or '(no subject)' }}</strong>
+                    <span class="text-muted small text-nowrap">{{ e.received_at }}</span>
+                  </div>
+                  <div class="small text-muted">
+                    {{ e.sender }} - request #{{ e.request_id }} - matched by {{ e.match_type }}
+                    {% if e.has_attachments %}<span class="badge text-bg-light border ms-2">has attachments</span>{% endif %}
+                    {% if e.skipped_zip_count %}<span class="badge text-bg-danger ms-2">ZIP skipped</span>{% endif %}
+                  </div>
+                </div>
+              </button>
+            </h2>
+            <div id="emailCollapse{{ e.uid }}" class="accordion-collapse collapse" data-bs-parent="#complianceEmailAccordion">
+              <div class="accordion-body">
+                {% if e.skipped_zip_count %}
+                  <div class="alert alert-warning py-2">
+                    This reply contained a ZIP attachment, so the full email download was skipped. Ask the supplier to resend the documents as individual PDF files.
+                  </div>
+                {% endif %}
+                <pre class="small border rounded p-2 bg-light" style="white-space: pre-wrap; max-height: 420px; overflow:auto;">{{ e.body_text or 'No text body.' }}</pre>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="text-muted">No linked reply emails.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+$(document).ready(function() {
+  $('#compliance_product_id').select2({
+    placeholder: "Select or type ASIN or Product Title",
+    allowClear: true,
+    width: '100%'
+  });
+
+  $('.compliance-classify-form').on('submit', function(event) {
+    const form = this;
+    const select = form.querySelector('.compliance-classify-select');
+    const selected = select.options[select.selectedIndex];
+
+    if (selected.dataset.existingImage === '1') {
+      if (!window.confirm('This product already has uploaded photos. Add this image as another product photo?')) {
+        event.preventDefault();
+      }
+    }
+  });
+});
+</script>
+{% endblock %}

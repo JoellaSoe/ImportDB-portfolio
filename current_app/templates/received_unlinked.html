@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Unlinked Received</h1>
+
+<form method="get" class="row g-2 mb-3">
+  <div class="col-md-6">
+    <input class="form-control" name="q" value="{{ q }}" placeholder="Search title or ASIN...">
+  </div>
+  <div class="col-md-4">
+    <select class="form-select" name="supplier">
+      <option value="">All suppliers</option>
+      {% for s in suppliers %}
+        <option value="{{ s.supplier_name }}" {% if supplier == s.supplier_name %}selected{% endif %}>
+          {{ s.supplier_name }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2">
+    <button class="btn btn-primary w-100" type="submit">Filter</button>
+  </div>
+</form>
+
+<table class="table table-sm table-striped align-middle">
+  <thead>
+    <tr>
+      <th>Received</th>
+      <th>Supplier</th>
+      <th>Shipment</th>
+      <th>Product</th>
+      <th class="text-end">Received</th>
+      <th class="text-end">Linked</th>
+      <th class="text-end">Remaining</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.received_date }}</td>
+        <td>{{ r.supplier_name }}</td>
+        <td>
+          {{ r.shipment_id }}
+          {% if r.packing_slip_number %}
+            <div class="text-muted small">{{ r.packing_slip_number }}</div>
+          {% endif %}
+        </td>
+        <td>
+          <div>{{ r.ProductTitle }}</div>
+          <div class="text-muted small">{{ r.ASIN }}</div>
+        </td>
+        <td class="text-end">{{ r.quantity_received }}</td>
+        <td class="text-end">{{ r.linked_qty }}</td>
+        <td class="text-end fw-bold">{{ r.remaining_qty }}</td>
+      </tr>
+    {% endfor %}
+    {% if rows|length == 0 %}
+      <tr><td colspan="7" class="text-center text-muted">No unlinked received rows 🎉</td></tr>
+    {% endif %}
+  </tbody>
+</table>
+{% endblock %}

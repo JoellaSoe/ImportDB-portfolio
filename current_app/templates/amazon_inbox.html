@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Amazon Inbox{% endblock %}
+
+{% block content %}
+
+{% with flashes = get_flashed_messages(with_categories=true) %}
+  {% if flashes %}
+    {% for category, message in flashes %}
+      <div class="alert alert-{{ 'danger' if category == 'error' else category }} mb-2">
+        {{ message }}
+      </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">Amazon Inbox</h2>
+  <div class="d-flex gap-2">
+    <a href="/amazon/cases" class="btn btn-outline-primary">Cases</a>
+  </div>
+</div>
+
+<form method="get" class="row g-3 mb-4">
+
+  <div class="col-md-4">
+    <label class="form-label">Search</label>
+    <input class="form-control" name="q" value="{{ q }}" placeholder="ASIN, case id, keyword...">
+  </div>
+
+  <div class="col-md-3">
+    <label class="form-label">Marketplace</label>
+    <select class="form-select" name="mkt">
+      <option value="" {% if not mkt %}selected{% endif %}>All</option>
+      <option value="US" {% if mkt == "US" %}selected{% endif %}>US</option>
+      <option value="UK" {% if mkt == "UK" %}selected{% endif %}>UK</option>
+      <option value="DE" {% if mkt == "DE" %}selected{% endif %}>DE</option>
+      <option value="FR" {% if mkt == "FR" %}selected{% endif %}>FR</option>
+      <option value="ES" {% if mkt == "ES" %}selected{% endif %}>ES</option>
+      <option value="IT" {% if mkt == "IT" %}selected{% endif %}>IT</option>
+      <option value="NL" {% if mkt == "NL" %}selected{% endif %}>NL</option>
+    </select>
+  </div>
+
+  <div class="col-md-3">
+    <label class="form-label">Sync</label>
+    <select class="form-select" name="sync">
+      <option value="1" {% if do_sync %}selected{% endif %}>Sync now</option>
+      <option value="0" {% if not do_sync %}selected{% endif %}>Don’t sync</option>
+    </select>
+  </div>
+
+  <div class="col-md-2 d-flex align-items-end">
+    <button class="btn btn-primary w-100" type="submit">Apply</button>
+  </div>
+
+</form>
+
+<div class="table-responsive">
+  <table class="table table-striped align-middle">
+    <thead>
+      <tr>
+        <th>Received</th>
+        <th>Marketplace</th>
+        <th>ASIN / Case</th>
+        <th>From / Subject</th>
+        <th>Snippet</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="text-muted small">{{ r.received_at or "" }}</td>
+
+        <td>
+          {% if r.marketplace %}
+            <span class="badge text-bg-light border">{{ r.marketplace }}</span>
+          {% endif %}
+        </td>
+
+        <td>
+          {% if r.asin %}
+            <div><strong>{{ r.asin }}</strong></div>
+          {% endif %}
+          {% if r.case_id %}
+            <div class="text-muted small">{{ r.case_id }}</div>
+          {% endif %}
+        </td>
+
+        <td>
+          <div class="text-muted small">{{ r.sender or "" }}</div>
+          <div class="fw-semibold">{{ r.subject or "(no subject)" }}</div>
+        </td>
+
+        <td style="max-width: 450px;">
+          <div class="text-truncate">
+            {{ r.snippet or "" }}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+
+      {% if not rows %}
+      <tr>
+        <td colspan="5" class="text-muted">No emails found.</td>
+      </tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Edit Purchase{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+  <h1>Edit Purchase</h1>
+
+  <form method="POST">
+    {{ purchase_form.hidden_tag() }}
+    <p>{{ purchase_form.purchase_order_number.label }}: {{ purchase_form.purchase_order_number(size=20) }}</p>
+    <p>{{ purchase_form.supplier_name.label }}: {{ purchase_form.supplier_name(size=20) }}</p>
+    <p>{{ purchase_form.total_amount.label }}: € {{ purchase_form.total_amount(size=20) }}</p>
+    <p>{{ purchase_form.date_of_purchase.label }}: {{ purchase_form.date_of_purchase() }}</p>
+    <p>{{ purchase_form.submit() }}</p>
+  </form>
+
+  <p><a href="{{ url_for('purchase_management') }}">Back to Purchase Management</a></p>
+</div>
+{% endblock %}
+
+{% block extra_styles %}
+<link href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css" rel="stylesheet" />
+<style>
+  .collapsible {
+    background-color: #f4f4f4;
+    color: #333;
+    cursor: pointer;
+    padding: 10px;
+    width: 100%;
+    border: none;
+    text-align: left;
+    outline: none;
+    font-size: 16px;
+    margin: 5px 0;
+  }
+  .active, .collapsible:hover {
+    background-color: #ccc;
+  }
+  .content {
+    padding: 0 18px;
+    display: none;
+    overflow: hidden;
+    background-color: #f9f9f9;
+  }
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
+{% endblock %}

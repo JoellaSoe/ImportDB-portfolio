@@ -1,0 +1,54 @@
+{% macro display_date(value) %}{{ value.strftime('%d-%m-%Y') if value and value.strftime is defined else (value or '—') }}{% endmacro %}
+<article class="invoice-card" aria-labelledby="invoice-title-{{ i.invoice_id }}">
+  <header class="invoice-card-head">
+    <div class="invoice-identity">
+      <span class="invoice-mobile-label">Invoice #</span>
+      <a id="invoice-title-{{ i.invoice_id }}" class="invoice-number" href="{{ url_for('invoice_detail', invoice_id=i.invoice_id) }}">{{ i.invoice_number }}</a>
+      <a class="invoice-edit" href="{{ url_for('invoice_edit', invoice_id=i.invoice_id) }}">Edit invoice</a>
+    </div>
+    <div><span class="invoice-mobile-label">Date</span>{{ display_date(i.invoice_date) }}</div>
+    <div class="invoice-supplier"><span class="invoice-mobile-label">Supplier</span>{{ i.supplier_name }}</div>
+    <div class="invoice-comment">
+      <label class="visually-hidden" for="comment-{{ i.invoice_id }}">Comment for invoice {{ i.invoice_number }}</label>
+      <textarea id="comment-{{ i.invoice_id }}" class="form-control form-control-sm" rows="1" placeholder="Add a comment…">{{ i.comment or '' }}</textarea>
+      <div class="invoice-comment-actions"><button class="btn btn-sm btn-link save-invoice-comment" type="button" data-url="{{ url_for('invoice_set_comment', invoice_id=i.invoice_id) }}">Save comment</button><span class="small" role="status" aria-live="polite"></span></div>
+    </div>
+    <div>{% if i.pdf_filename %}<button class="btn btn-sm btn-outline-secondary invoice-preview-toggle" type="button" aria-expanded="false" aria-controls="pdf-{{ i.invoice_id }}">View PDF</button>{% else %}<span class="text-muted small">No PDF</span>{% endif %}</div>
+    <div class="invoice-complete">
+      <label><input type="checkbox" class="form-check-input complete-checkbox" data-toggle-url="{{ url_for('toggle_invoice_complete', invoice_id=i.invoice_id) }}" {% if i.completed %}checked{% endif %}> <span class="invoice-mobile-label">Complete</span><span class="visually-hidden">Invoice {{ i.invoice_number }} complete</span></label>
+      <span class="small" role="status" aria-live="polite"></span>
+    </div>
+  </header>
+  <div class="invoice-card-summary">{{ i.lines|length }} product line{{ '' if i.lines|length == 1 else 's' }} · {{ i.quantity_invoiced }} units on this invoice</div>
+  {% if i.pdf_filename %}
+  <section id="pdf-{{ i.invoice_id }}" class="invoice-pdf" hidden>
+    <div class="d-flex justify-content-between align-items-center mb-2"><strong>Invoice {{ i.invoice_number }} PDF</strong><a href="{{ url_for('invoice_pdf', invoice_id=i.invoice_id) }}" target="_blank" rel="noopener">Open PDF in new tab</a></div>
+    <iframe data-src="{{ url_for('invoice_pdf', invoice_id=i.invoice_id) }}#toolbar=1" title="PDF for invoice {{ i.invoice_number }}"></iframe>
+  </section>
+  {% endif %}
+  <div class="invoice-products">
+  {% for ln in i.lines %}
+    <section class="invoice-product" aria-label="{{ ln.ProductTitle or 'Product unavailable' }}">
+      <div class="invoice-product-head">
+        <div><span class="invoice-field-label">ASIN</span><a href="{{ url_for('product_detail', idProductInfo=ln.idProductInfo) }}">{{ ln.ASIN or 'View product' }}</a></div>
+        <div><span class="invoice-field-label">Product title</span><a class="invoice-product-title" href="{{ url_for('product_detail', idProductInfo=ln.idProductInfo) }}">{{ ln.ProductTitle or 'Product unavailable' }}</a></div>
+        <div class="invoice-quantity"><span class="invoice-field-label">Qty invoiced</span><strong>{{ ln.quantity_invoiced }}</strong></div>
+        <div class="invoice-quantity"><span class="invoice-field-label">Total qty invoiced</span><strong>{{ ln.total_quantity_invoiced }}</strong></div>
+      </div>
+      {% if ln.receipts %}
+      <div class="table-responsive">
+        <table class="table table-sm invoice-receipts mb-0" aria-label="All received shipments for {{ ln.ProductTitle or ln.idProductInfo }}">
+          <thead><tr><th scope="col">Shipment #</th><th scope="col">Shipment date</th><th scope="col">Received date</th><th scope="col" class="text-end">Qty received</th><th scope="col">Packing slip</th></tr></thead>
+          <tbody>{% for r in ln.receipts %}<tr>
+            <td>#{{ r.shipment_id }} <span class="text-muted small">/ receipt {{ r.received_product_id }}</span></td>
+            <td>{{ display_date(r.shipment_date) }}</td><td>{{ display_date(r.received_date) }}</td>
+            <td class="text-end">{{ r.quantity_received }}</td><td>{{ r.packing_slip_number or '—' }}</td>
+          </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% else %}<p class="invoice-empty-receipts">No received stock recorded for this product.</p>{% endif %}
+      <div class="invoice-line-summary">Total received: <strong>{{ ln.quantity_received }}</strong></div>
+    </section>
+  {% else %}<p class="p-3 mb-0 text-muted">No product lines. <a href="{{ url_for('invoice_edit', invoice_id=i.invoice_id) }}">Add products</a></p>{% endfor %}
+  </div>
+</article>

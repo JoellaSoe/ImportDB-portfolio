@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% block title %}Sales dashboard · ImportToys{% endblock %}
+{% block extra_styles %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='css/sales-dashboard.css') }}">{% endblock %}
+{% block content %}
+<main class="sales-workspace">
+  <div class="sales-heading"><div><div class="sales-eyebrow">IMPORTTOYS · PRIVATE ANALYTICS</div><h1>Sales dashboard</h1><p>Best-selling ASINs and sales trends from your stored order metrics.</p></div><span class="badge text-bg-light border">Only visible to Joel</span></div>
+  {% for category,message in get_flashed_messages(with_categories=true) %}<div class="alert alert-{{ category }}">{{ message }}</div>{% endfor %}
+  <section class="sales-panel">
+    <div class="sales-section-heading"><div><h2>Import sales from Amazon reports</h2><p>Backfill completed days in bulk, without making a request for every SKU.</p></div><a class="btn btn-outline-secondary" href="{{ url_for('sales_dashboard.dashboard', **request.args.to_dict()) }}">Refresh progress</a></div>
+    <form class="sales-report-form" method="post" action="{{ url_for('sales_dashboard.request_reports') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label for="report-market">Marketplace</label><select id="report-market" name="marketplace" required><option value="">Choose a marketplace</option>{% for id,label in metadata.markets %}<option value="{{ id }}">{{ label }}</option>{% endfor %}</select></div>
+      <div><label for="report-start">Backfill from</label><input id="report-start" type="date" name="start" value="{{ backfill_start }}" required></div>
+      <div><label for="report-end">Through (completed days)</label><input id="report-end" type="date" name="end" value="{{ backfill_end }}" max="{{ backfill_end }}" required></div>
+      <button class="btn btn-primary" type="submit">Request &amp; import reports</button>
+    </form>
+    <p class="sales-note">Imports replace this marketplace's daily metrics for the chosen period. Repeating a report does not add sales twice. Pending/cancelled orders are excluded; report revenue uses item-price without tax, shipping or gift wrap. Dates use UTC. Inventory is never changed.</p>
+    {% if report_jobs %}<div class="sales-table-scroll mt-3"><table class="table table-sm align-middle"><thead><tr><th>Marketplace</th><th>Period</th><th>Progress</th><th>Status</th><th></th></tr></thead><tbody>
+    {% for job in report_jobs %}<tr><td>{{ job.market_label }}</td><td>{{ job.windows[0].start }} – {{ job.windows[-1].end }}</td><td>{{ job.imported }} / {{ job.windows|length }} reports</td><td>{{ job.status }}{% if job.error %}<div class="small text-danger">{{ job.error }}</div>{% endif %}</td><td>{% if job.status != 'DONE' %}<form method="post" action="{{ url_for('sales_dashboard.request_reports') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="resume" value="{{ job.id }}"><button type="submit" class="btn btn-sm btn-outline-primary">Resume / retry</button></form>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+  </section>
+  {% if metadata.latest %}
+  <div class="alert {{ 'alert-warning' if metadata.latest < today else 'alert-light border' }}">
+    Order metrics available from <strong>{{ metadata.first }}</strong> through <strong>{{ metadata.latest }}</strong>.
+    {% if metadata.latest < today %}These figures are historical; they do not include newer sales.{% endif %}
+  </div>
+  {% else %}<div class="alert alert-info">No order metrics have been imported yet.</div>{% endif %}
+  {% if errors %}<div class="alert alert-danger" role="alert">{% for error in errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+  <form class="sales-panel sales-filters" method="get">
+    <div class="sales-search"><label for="sales-q">Search ASIN, SKU or product title</label><input id="sales-q" name="q" value="{{ filters.q }}" placeholder="ASIN, SKU or product title" maxlength="200"></div>
+    <div><label for="sales-start">From</label><input type="date" id="sales-start" name="start" value="{{ filters.start }}" required></div>
+    <div><label for="sales-end">Through</label><input type="date" id="sales-end" name="end" value="{{ filters.end }}" required></div>
+    <div><label for="sales-market">Marketplace</label><select id="sales-market" name="marketplace"><option value="">All marketplaces</option>{% for id,label in metadata.markets %}<option value="{{ id }}" {% if filters.marketplace == id %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="sales-currency">Currency</label><select id="sales-currency" name="currency"><option value="">All currencies (separate totals)</option>{% for currency in metadata.currencies %}<option {% if filters.currency == currency %}selected{% endif %}>{{ currency }}</option>{% endfor %}</select></div>
+    <div><label for="sales-min-units">Minimum units</label><input type="number" min="0" id="sales-min-units" name="min_units" value="{{ filters.min_units }}" placeholder="No minimum"></div>
+    <div><label for="sales-max-units">Maximum units</label><input type="number" min="0" id="sales-max-units" name="max_units" value="{{ filters.max_units }}" placeholder="No maximum"></div>
+    <div><label for="sales-min-orders">Minimum SKU orders</label><input type="number" min="0" id="sales-min-orders" name="min_orders" value="{{ filters.min_orders }}" placeholder="No minimum"></div>
+    <div><label for="sales-min-items">Minimum order items</label><input type="number" min="0" id="sales-min-items" name="min_items" value="{{ filters.min_items }}" placeholder="No minimum"></div>
+    <div><label for="sales-min-sales">Minimum revenue</label><input type="number" min="0" step="0.01" id="sales-min-sales" name="min_sales" value="{{ filters.min_sales }}" placeholder="Select a currency first"></div>
+    <div><label for="sales-sort">Rank ASINs by</label><select id="sales-sort" name="sort">{% for value,label in [('units','Units sold'),('orders','SKU orders'),('items','Order items'),('sales','Revenue (one currency)')] %}<option value="{{ value }}" {% if filters.sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="sales-filter-actions"><button class="btn btn-primary" type="submit">Apply filters</button><a href="{{ url_for('sales_dashboard.dashboard') }}" class="btn btn-outline-secondary">Reset</a><span>Defaults to the latest 30 days with data. Revenue filters require one currency.</span></div>
+  </form>
+  <section class="sales-summary" aria-label="Filtered sales totals">
+    <div class="sales-panel"><span>Units sold</span><strong>{{ '{:,}'.format(totals.units) }}</strong></div>
+    <div class="sales-panel"><span>SKU orders</span><strong>{{ '{:,}'.format(totals.orders) }}</strong></div>
+    <div class="sales-panel"><span>Matching ASINs</span><strong>{{ '{:,}'.format(totals.asins) }}</strong></div>
+    <div class="sales-panel"><span>Total revenue · EUR</span><strong id="sales-euro-total" aria-live="polite">Loading…</strong><p id="sales-euro-note" class="sales-note">Converting at the latest ECB reference rates.</p></div>
+    <div class="sales-panel"><span>Revenue by currency</span>{% for currency,value in totals.revenue|dictsort %}<strong class="sales-revenue">{{ currency }} {{ '{:,.2f}'.format(value) }}</strong>{% else %}<strong>—</strong>{% endfor %}</div>
+  </section>
+  <section class="sales-panel sales-chart-panel">
+    <div class="sales-section-heading"><div><h2>Sales over time</h2><p>All ASINs matching the filters, not just the current table page.</p></div><label for="sales-chart-metric" class="visually-hidden">Chart metric</label><select id="sales-chart-metric"><option value="units">Units sold</option><option value="orders">SKU orders</option>{% if filters.currency %}<option value="revenue">Revenue · {{ filters.currency }}</option>{% endif %}</select></div>
+    {% if chart %}<div class="sales-chart"><canvas id="sales-chart" role="img" aria-label="Daily sales for the selected dates and filters"></canvas></div><p class="sales-note">Days without stored metrics within the available date range are shown as zero. Dates outside that range are left blank.</p>
+    <details><summary>View daily figures</summary><div class="sales-table-scroll"><table class="table table-sm"><thead><tr><th>Date</th><th>Units</th><th>SKU orders</th><th>Revenue by currency</th></tr></thead><tbody>{% for day in chart %}<tr><td>{{ day.date }}</td><td>{{ day.units if day.units is not none else 'No data' }}</td><td>{{ day.orders if day.orders is not none else 'No data' }}</td><td>{% if day.revenue is not none %}{% for currency,value in day.revenue|dictsort %}{{ currency }} {{ '{:,.2f}'.format(value) }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}No data{% endif %}</td></tr>{% endfor %}</tbody></table></div></details>
+    {% else %}<div class="sales-empty">No sales data matches these filters.</div>{% endif %}
+  </section>
+  <section class="sales-panel sales-ranking">
+    <div class="sales-section-heading"><div><h2>Best-selling ASINs</h2><p>Ranked across SKUs in the selected marketplaces and dates.</p></div><span>Page {{ page }} of {{ pages }}</span></div>
+    <div class="sales-table-scroll"><table class="table align-middle mb-0"><thead><tr><th>#</th><th>Product</th><th>ASIN</th><th>Units sold</th><th>SKU orders</th><th>Order items</th>{% if filters.currency %}<th>Revenue · {{ filters.currency }}</th>{% endif %}</tr></thead><tbody>
+    {% for row in rows %}<tr><td>{{ (page-1)*50 + loop.index }}</td><td><div class="sales-product">{% if row.image %}<img src="{{ row.image }}" alt="" loading="lazy">{% endif %}<span>{{ row.title or 'Product title unavailable' }}</span></div></td><td class="sales-asin">{{ row.asin }}</td><td><strong>{{ '{:,}'.format(row.units|int) }}</strong></td><td>{{ '{:,}'.format(row.orders|int) }}</td><td>{{ '{:,}'.format(row['items']|int) }}</td>{% if filters.currency %}<td>{{ '{:,.2f}'.format(row.revenue or 0) }}</td>{% endif %}</tr>
+    {% else %}<tr><td colspan="7" class="sales-empty">No matching ASINs. Try a wider date range or fewer filters.</td></tr>{% endfor %}
+    </tbody></table></div>
+    <div class="sales-pagination">
+      {% set params = request.args.to_dict() %}{% set _ = params.pop('page', none) %}
+      {% if page > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('sales_dashboard.dashboard', page=page-1, **params) }}">← Previous</a>{% endif %}
+      {% if page < pages %}<a class="btn btn-outline-secondary" href="{{ url_for('sales_dashboard.dashboard', page=page+1, **params) }}">Next →</a>{% endif %}
+    </div>
+  </section>
+  <p class="sales-note">Orders and order items are summed from SKU-level metrics. A customer order containing several SKUs can appear more than once. Original currency totals are preserved. The euro total uses the latest available exchange rates, rather than historical transaction rates.</p>
+</main>
+{% endblock %}
+{% block extra_scripts %}
+<script id="sales-euro-config" type="application/json">{{ {'url':url_for('sales_dashboard.converted_revenue'), 'csrf':csrf_token(), 'amounts':totals.revenue}|tojson }}</script>
+<script src="{{ url_for('static', filename='js/sales-dashboard-fx.js') }}"></script>
+{% if chart %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(() => {
+  const days = {{ chart|tojson }}, currency = {{ filters.currency|tojson }};
+  const selector = document.getElementById('sales-chart-metric');
+  const values = metric => days.map(day => metric === 'revenue' ? (day.revenue === null ? null : (day.revenue[currency] || 0)) : day[metric]);
+  const labels = {units: 'Units sold', orders: 'SKU orders', revenue: 'Revenue · ' + currency};
+  const chart = new Chart(document.getElementById('sales-chart'), {
+    type: 'line', data: {labels: days.map(day => day.date), datasets: [{label: labels.units, data: values('units'), borderColor: '#0d1188', backgroundColor: '#0d118814', fill: true, tension: .15, pointRadius: 2}]},
+    options: {responsive: true, maintainAspectRatio: false, spanGaps: false, interaction: {mode: 'index', intersect: false}, scales: {x: {ticks: {maxTicksLimit: 12}}, y: {beginAtZero: true}}, plugins: {legend: {display: false}}}
+  });
+  selector.addEventListener('change', () => {chart.data.datasets[0].data = values(selector.value); chart.data.datasets[0].label = labels[selector.value]; chart.update();});
+})();
+</script>{% endif %}
+{% endblock %}

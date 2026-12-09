@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Stelling Products{% endblock %}
+{% block extra_styles %}
+    <style>
+        .container {
+            margin-top: 50px;
+        }
+        .location-info {
+            font-style: italic;
+            color: #555;
+        }
+        .stickered-badge {
+            margin-left: 10px;
+        }
+    </style>
+{% endblock %}
+{% block content %}
+    <div class="container">
+        <h2>Stelling Products</h2>
+        <a href="{{ url_for('search') }}" class="btn btn-secondary mb-3">New Search</a>
+
+        <!-- Flash Messages -->
+        <!-- {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %} -->
+
+        <!-- Loop through each stelling -->
+        {% for stelling in stellingen %}
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>{{ stelling['StellingNaam'] }}</strong>
+                        {% if stelling['PalletType'] %}
+                            <span class="badge bg-info ms-2" title="Pallet size">
+                                {{ stelling['PalletType'] }}
+                            </span>
+                        {% endif %}
+                        <p class="location-info">Location: {{ stelling['Location'] }}</p>
+                    </div>
+
+                    <div>
+                        <a href="{{ url_for('manage_products_for_stelling', stelling_id=stelling['StellingId']) }}" class="btn btn-info btn-sm">Manage Products</a>
+                        <!-- Empty Stelling Button -->
+                        <form method="POST" action="{{ url_for('empty_stelling') }}" class="d-inline-block" onsubmit="return confirm('Are you sure you want to empty this stelling? All associated products will be removed.');">
+                            {{ empty_stelling_forms[stelling['StellingId']].hidden_tag() }}
+                            {{ empty_stelling_forms[stelling['StellingId']].submit_empty(class="btn btn-danger btn-sm ms-2", onclick="this.disabled=true; this.form.submit();") }}
+                        </form>
+                    </div>
+                </div>
+                <a href="{{ url_for('audit_logs', stelling_id=stelling.StellingId) }}"
+                    class="btn btn-sm btn-outline-secondary">
+                    View history
+                </a>
+                <div class="card-body">
+                    {% if stelling_products[stelling['StellingId']] %}
+                        <h5>Products:</h5>
+                        <ul class="list-group">
+                            {% for product in stelling_products[stelling['StellingId']] %}
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <a href="{{ url_for('product_voorraad', product_ids=[product['idProductInfo']]) }}">
+                                            {{ product['ProductTitle'] }}
+                                        </a>
+                                        <a href="{{ url_for('product_detail', idProductInfo=product['idProductInfo']) }}" class="btn btn-info btn-sm ms-2">
+                                            View Details
+                                        </a>
+                                    </div>
+                                    <div>
+                                        {% if product['Stickered'] == 2 %}
+                                            <span class="badge bg-primary" title="Stickered USA"><i class="bi bi-flag"></i> Stickered USA</span>
+                                        {% elif product['Stickered'] == 1 %}
+                                            <span class="badge bg-success" title="Stickered (EU)"><i class="bi bi-stickies"></i> Stickered</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary" title="Not Stickered"><i class="bi bi-stickies-fill"></i> Not Stickered</span>
+                                        {% endif %}
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p>No products assigned to this stelling.</p>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+ {% endblock %}
+
+{% block extra_scripts %}
+    <!-- Initialize Bootstrap Tooltips -->
+    <script>
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+          return new bootstrap.Tooltip(tooltipTriggerEl)
+        })
+    </script>
+{% endblock %}

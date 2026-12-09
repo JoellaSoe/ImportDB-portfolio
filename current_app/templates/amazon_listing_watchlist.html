@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block title %}Amazon listing watchlist{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/amazon_listing_review.css', v='2') }}">{% endblock %}
+{% block content %}
+<main class="listing-review">
+    <div class="listing-review-head">
+        <div>
+            <span class="listing-review-eyebrow">AMAZON</span>
+            <h1>Listing watchlist</h1>
+            <p>Checks Amazon about every 30 minutes for listings that become buyable or clear their errors.</p>
+        </div>
+        <div class="listing-review-actions">
+            <a class="btn btn-outline-secondary" href="{{ url_for('amazon.amazon_gpsr') }}">Back to Listing Issues</a>
+        </div>
+    </div>
+    {% for message in get_flashed_messages(category_filter=['listing-watch-error']) %}
+    <p class="alert alert-danger" role="status">{{ message }}</p>
+    {% endfor %}
+    <section class="listing-review-results" aria-label="Watched listings">
+        <div class="listing-review-results-top">
+            <h2>Watched listings <span>{{ watches|length }}</span></h2>
+            {% if not watches %}<p class="listing-review-meta mt-2">Choose Move to watchlist on a listing to start tracking it.</p>{% endif %}
+        </div>
+        <div class="px-3 pb-2">
+        {% for watch in watches %}
+            <section class="listing-review-offer">
+                <div class="listing-review-offer-head">
+                    <div>
+                        <strong>{{ watch.title }}</strong>
+                        <span class="listing-review-meta">{{ markets[watch.market][0] }} · {{ watch.sku }} · {{ watch.asin }}</span>
+                    </div>
+                    <div class="listing-review-offer-links">
+                        <a href="{{ inventory_link(watch) }}" target="_blank" rel="noopener noreferrer">Manage listing</a>
+                        <form method="post" action="{{ url_for('amazon.amazon_listing_watch_remove') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="watch_id" value="{{ watch.id }}">
+                            <button class="btn btn-outline-secondary btn-sm" type="submit">Stop watching</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center flex-wrap gap-2 mt-2">
+                    {% if watch.recovery %}
+                    <span class="badge text-bg-success">{{ watch.recovery|join(' · ') }}</span>
+                    <span class="listing-review-meta">Ready since {{ listing_review_time(watch.ready_since) }}</span>
+                    {% elif watch.check_status == 'checked' %}
+                    <span class="badge text-bg-warning">Waiting for Amazon</span>
+                    {% elif watch.check_status == 'missing' %}
+                    <span class="badge text-bg-secondary">Listing unavailable</span>
+                    {% elif watch.check_status == 'failed' %}
+                    <span class="badge text-bg-secondary">Check failed</span>
+                    {% else %}
+                    <span class="badge text-bg-light">Waiting for first check</span>
+                    {% endif %}
+                    {% if watch.check_status == 'checked' %}
+                    <span class="listing-review-meta">{{ 'Buyable' if watch.buyable else 'Not buyable' }} · {{ watch.error_count }} {{ 'error' if watch.error_count == 1 else 'errors' }}</span>
+                    {% endif %}
+                    {% if watch.checked_at %}
+                    <span class="listing-review-meta">Last checked {{ listing_review_time(watch.checked_at) }} Amsterdam time</span>
+                    {% endif %}
+                </div>
+            </section>
+        {% endfor %}
+        </div>
+    </section>
+</main>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Invoices{% endblock %}
+{% block extra_styles %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='css/invoices.css') }}">{% endblock %}
+{% block content %}
+<main class="invoice-workspace">
+  <div class="invoice-toolbar">
+    <div><h1>Invoices</h1><p class="text-muted mb-0">Every product and receipt, together in one view.</p></div>
+    <a class="btn btn-primary" href="{{ url_for('invoices_new') }}">+ New invoice</a>
+  </div>
+  <form method="get" class="invoice-search">
+    <div><label for="invoice-query">Search invoices or products</label><input id="invoice-query" name="q" value="{{ q or '' }}" placeholder="Invoice, supplier, product title, ASIN, barcode or model" class="form-control"></div>
+    <div class="invoice-filter"><label for="invoice-date-from">Invoice date from</label><input id="invoice-date-from" name="date_from" type="date" value="{{ date_from or '' }}" class="form-control" {% if date_to %}max="{{ date_to }}"{% endif %}></div>
+    <div class="invoice-filter"><label for="invoice-date-to">Invoice date to</label><input id="invoice-date-to" name="date_to" type="date" value="{{ date_to or '' }}" class="form-control" {% if date_from %}min="{{ date_from }}"{% endif %}></div>
+    <div class="invoice-filter"><label for="invoice-completed">Completion</label><select id="invoice-completed" name="completed" class="form-select"><option value="all" {% if completed == 'all' %}selected{% endif %}>All invoices</option><option value="0" {% if completed == '0' %}selected{% endif %}>Incomplete</option><option value="1" {% if completed == '1' %}selected{% endif %}>Completed</option></select></div>
+    <button class="btn btn-outline-primary" type="submit">Apply filters</button>
+    {% if q or date_from or date_to or completed in ('0', '1') %}<a class="btn btn-link" href="{{ url_for('invoices_list') }}">Reset</a>{% endif %}
+  </form>
+  <p class="invoice-receipt-note text-muted small">Total invoiced includes all saved invoices for the product. Shipment rows show all product receipts and may appear under multiple invoices.</p>
+  <div class="invoice-column-head" aria-hidden="true"><span>Invoice #</span><span>Date</span><span>Supplier</span><span>Comment</span><span>PDF</span><span>Complete</span></div>
+  {% for i in invoices %}{% include 'partials/invoice_card.html' %}
+  {% else %}<div class="invoice-empty"><h2>No invoices found</h2><p>Try another search or create a new invoice.</p></div>{% endfor %}
+  <nav class="invoice-pagination" aria-label="Invoice pages">
+    {% if page > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('invoices_list', q=q, date_from=date_from, date_to=date_to, completed=completed, page=page-1) }}">Previous</a>{% endif %}
+    <span>Page {{ page }} · 10 per page</span>
+    {% if has_next %}<a class="btn btn-outline-secondary" href="{{ url_for('invoices_list', q=q, date_from=date_from, date_to=date_to, completed=completed, page=page+1) }}">Next</a>{% endif %}
+  </nav>
+</main>
+{% endblock %}
+{% block extra_scripts %}<script src="{{ url_for('static', filename='js/invoices.js') }}" defer></script>{% endblock %}

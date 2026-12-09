@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Empty Stellingen{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <h3>Empty Stellingen</h3>
+  <p class="text-muted">
+    {% if selected_location %}
+      Found <strong>{{ total_count }}</strong> empty stellingen in <strong>{{ selected_location }}</strong>.
+    {% else %}
+      Found <strong>{{ total_count }}</strong> empty stellingen across all locations.
+    {% endif %}
+  </p>
+
+  <form method="get" class="mb-3">
+    <div class="row g-2 align-items-center">
+      <div class="col-auto">
+        <select name="location" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">-- All Locations --</option>
+          {% for loc in locations %}
+            <option value="{{ loc }}" {% if loc == selected_location %}selected{% endif %}>
+              {{ loc }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </form>
+
+  <div class="table-responsive">
+    <table class="table table-striped table-sm align-middle">
+      <thead>
+        <tr>
+          <th scope="col">StellingNaam</th>
+          <th scope="col">Location</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for st in stellingen %}
+          <tr>
+            <td>{{ st.StellingNaam }}</td>
+            <td>{{ st.Location }}</td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="2" class="text-center text-muted">No empty stellingen found.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

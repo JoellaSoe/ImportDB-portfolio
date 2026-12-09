@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Adjustment History for {{ product_title }}{% endblock %}
+  {% block viewport %}
+  <meta name="viewport" content="width=1200">
+  {% endblock %}
+{% block extra_styles %}
+<style>
+    /* Flash Message Styles (consistent with product_detail.html) */
+    .flash.success {
+        background-color: #d4edda;
+        color: #155724;
+        padding: 10px;
+        margin-bottom: 10px;
+        border: 1px solid #c3e6cb;
+        border-radius: 4px;
+    }
+    .flash.error {
+        background-color: #f8d7da;
+        color: #721c24;
+        padding: 10px;
+        margin-bottom: 10px;
+        border: 1px solid #f5c6cb;
+        border-radius: 4px;
+    }
+    .flash.warning {
+        background-color: #fff3cd;
+        color: #856404;
+        padding: 10px;
+        margin-bottom: 10px;
+        border: 1px solid #ffeeba;
+        border-radius: 4px;
+    }
+    .flashes {
+        margin-top: 20px;
+    }
+    /* Additional Custom Styles */
+    .history-table th, .history-table td {
+        vertical-align: middle;
+    }
+    .details-toggle {
+        cursor: pointer;
+        color: #0d6efd;
+        text-decoration: underline;
+    }
+    .inventory-change {
+        display: flex;
+        align-items: center;
+    }
+    .inventory-change .diff {
+        margin-left: 5px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h1 class="mb-4">Adjustment History for "{{ product_title }}"</h1>
+    <a href="{{ url_for('product_detail', idProductInfo=product_id) }}"
+             class="btn btn-secondary btn-sm">Back to Product</a>
+    <!--
+    <div class="flashes">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash {{ category }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+    Flash Messages -->
+
+    <!-- Audit Records Table -->
+    {% if audit_records %}
+        <div class="table-responsive">
+            <table class="table table-striped table-hover history-table">
+                <thead class="table-dark">
+                    <tr>
+                        <th scope="col">Date & Time</th>
+                        <th scope="col">User</th>
+                        <th scope="col">Source</th>
+                        <th scope="col">Action</th>
+                        <th scope="col">Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in audit_records %}
+                        <tr>
+                            <td>
+                                {{ record.changed_at.strftime('%Y-%m-%d %H:%M:%S') if record.changed_at else 'N/A' }}
+                            </td>
+                            <td>{{ record.changed_by or 'Unknown' }}</td>
+                            <td>{{ record.source }}</td>
+                            <td>{{ record.action }}</td>
+                            <td>
+                                {% if record.source == 'ProductInfo' %}
+                                    <!-- Button trigger modal -->
+                                    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#detailsModal{{ record.audit_id }}">
+                                        View Details
+                                    </button>
+
+                                    <!-- Modal -->
+                                    <div class="modal fade" id="detailsModal{{ record.audit_id }}" tabindex="-1" aria-labelledby="detailsModalLabel{{ record.audit_id }}" aria-hidden="true">
+                                        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title" id="detailsModalLabel{{ record.audit_id }}">ProductInfo Adjustment Details</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    {% set ns = namespace(has_changes=false) %}
+
+                                                    <h6>Changed Product Info:</h6>
+
+                                                    <ul>
+                                                        {% for key, old_value in record.old_data.items() %}
+                                                            {% set new_value = record.new_data.get(key) if record.new_data else none %}
+
+                                                            {% if old_value != new_value and old_value|string|lower != new_value|string|lower %}
+                                                                {% set ns.has_changes = true %}
+                                                                <li>
+                                                                    <strong>{{ key }}:</strong>
+                                                                    <span class="text-danger">{{ old_value }}</span>
+                                                                    →
+                                                                    <span class="text-success">{{ new_value }}</span>
+                                                                </li>
+                                                            {% endif %}
+                                                        {% endfor %}
+                                                    </ul>
+
+                                                    {% if not ns.has_changes %}
+                                                        <p>No visible changes.</p>
+                                                    {% endif %}
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                {% elif record.source in ('Inventory', 'ProductInventory') %}
+                                    {% if record.inventory_reason %}
+                                        <div class="small text-muted mb-1">{{ record.inventory_reason }}</div>
+                                    {% endif %}
+                                    {% if record.inventory_changes %}
+                                        <ul class="list-unstyled mb-0">
+                                            {% for change in record.inventory_changes %}
+                                                <li class="inventory-change">
+                                                    <strong>{{ change.location }}:</strong>
+                                                    {% if change.diff > 0 %}
+                                                        <span class="text-success"><strong>+{{ change.diff }}</strong></span>
+                                                    {% elif change.diff < 0 %}
+                                                        <span class="text-danger"><strong>{{ change.diff }}</strong></span>
+                                                    {% else %}
+                                                        <span>-</span>
+                                                    {% endif %}
+                                                    <span><i>‎   ‎ (Old Inventory:</i> {{ change.old_qty }}</span>
+                                                    <span><i>‎ New Inventory:</i> {{ change.new_qty }})</span>
+                                                </li>
+                                            {% endfor %}
+                                        </ul>
+                                    {% else %}
+                                        <span>No changes.</span>
+                                    {% endif %}
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination Controls -->
+        {% if total_pages > 1 %}
+            <nav aria-label="Page navigation example">
+                <ul class="pagination justify-content-center">
+                    <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('product_history', idProductInfo=product_id, page=page-1) }}" tabindex="-1">Previous</a>
+                    </li>
+                    {% for p in range(1, total_pages + 1) %}
+                        <li class="page-item {% if p == page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('product_history', idProductInfo=product_id, page=p) }}">{{ p }}</a>
+                        </li>
+                    {% endfor %}
+                    <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('product_history', idProductInfo=product_id, page=page+1) }}">Next</a>
+                    </li>
+                </ul>
+            </nav>
+        {% endif %}
+    {% else %}
+        <div class="alert alert-info" role="alert">
+            No adjustment history available for this product.
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

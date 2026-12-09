@@ -1,0 +1,390 @@
+{% extends "base.html" %}
+{% block head %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Frontpage (A4)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 20px; text-align: center; }
+    form { margin: 0 auto 16px; display:inline-block; text-align:left; }
+    fieldset { border: 1px solid #ddd; padding: 10px 12px; margin-bottom: 12px; }
+    legend { font-weight: 700; padding: 0 6px; }
+    label { display: inline-block; margin: 0 10px 8px; }
+    .block { display:block; }
+    input { padding: 6px; font-size: 14pt; width: 220px; }
+    .short { width: 120px; text-align: center; }
+    .num { width: 120px; text-align: right; }
+    button { padding: 8px 14px; font-size: 14pt; margin-right: 8px; }
+
+    /* Preview page */
+    #preview-container { width: 210mm; min-height: 297mm; margin: 0 auto; background: #f5f5f5; box-shadow: 0 0 10px rgba(0,0,0,.2); overflow: visible; }
+    #preview { width: 100%; min-height: 297mm; background: #fff; }
+    .page { box-sizing: border-box; width: 210mm; min-height: 297mm; padding: 18mm 18mm; display:flex; flex-direction:column; gap: 10pt; background:#fff; page-break-after: always; break-after: page; }
+    .page:last-child { page-break-after: auto; break-after: auto; }
+
+    /* Typography matching your 4-up feel, just larger */
+    .usa-badge { font-size: 42pt; font-weight: 900; letter-spacing: 3pt; margin-bottom: 2pt; }
+    .container-number { font-size: 50pt; font-weight: 900; line-height: 1.05; margin-bottom: 8pt; overflow-wrap: anywhere; }
+    .title { font-size: 26pt; font-weight: 800; }
+    .line { font-size: 18pt; margin-top: 4pt; }
+    .pallets { font-size: 18pt; margin-top: 8pt; }
+    .big { font-size: 22pt; font-weight: 800; }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #preview-container, #preview-container * { visibility: visible !important; }
+      #preview-container { position: absolute; inset: 0; margin: 0; box-shadow: none; overflow: visible; }
+      form, nav, .controls { display: none !important; }
+    }
+    @page { size: A4 portrait; margin: 0; }
+    .stellingen { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10pt; text-align: left; }
+    .stelling-card { border: 1px solid #ddd; border-radius: 10px; padding: 8pt 10pt; background: #fff; }
+    .stelling-card h4 { margin: 0 0 6pt; font-size: 14pt; font-weight: 800; }
+    .stelling-section { margin: 6pt 0 2pt; font-size: 11pt; font-weight: 700; opacity: .8; }
+    .stelling-section.us-stickered { color: #0f4c81; opacity: 1; }
+    .stelling-section.unstickered { color: #555; }
+    .stelling-section.regular-stickered { color: #0f6b3d; opacity: 1; }
+    .stelling-chips { margin-top: 4pt; }
+    .stelling-chip { display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12pt; padding: 2pt 6pt; border-radius: 8px; border: 1px solid #ccc; margin: 2pt 6pt 2pt 0; }
+    .stelling-chip.us-stickered { border-color: #0f4c81; background: #edf6ff; }
+    .stelling-chip.regular-stickered { border-color: #0f6b3d; background: #eefaf2; }
+    .product-stellingen { border-top: 2px solid #111; padding-top: 8pt; margin-top: 8pt; text-align: left; break-inside: avoid; page-break-inside: avoid; }
+    .product-location-group { margin-top: 6pt; text-align: left; }
+    .product-location-group > h3 { margin: 0 0 4pt; font-size: 15pt; }
+    .product-title { font-size: 16pt; text-align: left; }
+
+  </style>
+</head>
+{% endblock %}
+{% block content %}
+<body>
+  <h1>Frontpage (A4)</h1>
+
+  <form id="fpForm" method="post" action="/frontpage/pdf" target="_blank">
+    <fieldset>
+      <legend>Product</legend>
+      <label>ASIN(s)<br><input id="asin" name="asin" required></label>
+      <label>FNSKU<br><input id="fnsku" name="fnsku"></label>
+      <label>Mix SKU<br><input id="mix_sku" name="mix_sku"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Pallet & dozen</legend>
+      <label>Pallet letters (comma-separated)<br>
+        <input id="pallet_letters" name="pallet_letters" placeholder="A,B,C">
+      </label>
+      <label>Dozen per pallet<br>
+        <input id="dozen_per_pallet" name="dozen_per_pallet" class="num" placeholder="16">
+      </label>
+      <input id="total_boxes_override" name="total_boxes_override" type="hidden">
+      <label>Container<br>
+        <input id="container" name="container" placeholder="MF123456">
+      </label>
+      <label>Aantal in doos<br>
+        <input id="amount" name="amount" class="num" inputmode="numeric" placeholder="88">
+      </label>
+    </fieldset>
+
+    <div class="controls" style="margin:10px 0 18px;">
+      <button type="button" id="printBtn">Print</button>
+    </div>
+  </form>
+
+  <div id="preview-container">
+    <div id="preview"></div>
+  </div>
+
+  <script>
+    const asin   = document.getElementById('asin');
+    const fnsku  = document.getElementById('fnsku');
+    const mixSku = document.getElementById('mix_sku');
+    const letters= document.getElementById('pallet_letters');
+    const dozen  = document.getElementById('dozen_per_pallet');
+    const totalOverride = document.getElementById('total_boxes_override');
+    const container = document.getElementById('container');
+    const amount = document.getElementById('amount');
+
+    const preview= document.getElementById('preview');
+    const printBtn = document.getElementById('printBtn');
+
+    let fetchedTitle = '';
+    let currentStellingen = [];
+    let productSections = [];
+
+    // --- PREFILL FROM URL (?asin=...&pallet_letters=... etc) ---
+    function prefillFromQuery() {
+      const qs = new URLSearchParams(window.location.search);
+
+      const setIfPresent = (el, key) => {
+        if (!el) return;
+        if (!qs.has(key)) return;
+        el.value = qs.get(key) ?? '';
+      };
+
+      setIfPresent(asin, 'asin');
+      setIfPresent(fnsku, 'fnsku');
+      setIfPresent(mixSku, 'mix_sku');
+      setIfPresent(letters, 'pallet_letters');
+      setIfPresent(dozen, 'dozen_per_pallet');
+      setIfPresent(totalOverride, 'total_boxes_override');
+      setIfPresent(container, 'container');
+      setIfPresent(amount, 'amount');
+    }
+
+    prefillFromQuery();
+
+    function escapeHtml(str) {
+        return (str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    function parseAsins(value) {
+        const seen = new Set();
+        return String(value || '')
+            .split(/[,\n;]+/)
+            .map(v => v.trim())
+            .filter(Boolean)
+            .map(token => {
+                const parts = token.split('|').map(part => part.trim());
+                if (parts.length >= 2) {
+                    return {
+                        asin: parts[0],
+                        itemsPerBox: parts[1],
+                        fnsku: parts.slice(2).join('|')
+                    };
+                }
+                const match = token.match(/^([^:]+):(\d+)$/);
+                return match
+                    ? { asin: match[1].trim(), itemsPerBox: match[2].trim(), fnsku: '' }
+                    : { asin: token, itemsPerBox: '', fnsku: '' };
+            })
+            .filter(item => {
+                if (!item.asin || seen.has(item.asin)) return false;
+                seen.add(item.asin);
+                return true;
+            });
+    }
+
+    function computeTotals() {
+        const per = String(dozen?.value || '').trim();
+        const perDoos = parseInt(amount?.value, 10) || 0;
+        const numericPer = /^\d+$/.test(per) ? parseInt(per, 10) : 0;
+        const palletCount = (letters?.value || '')
+            .split(/[,\s]+/)
+            .filter(Boolean)
+            .length;
+
+        const total =
+            totalOverride?.value
+                ? (parseInt(totalOverride.value, 10) || 0)
+                : numericPer * Math.max(1, palletCount);
+
+        const totalUnits = total * perDoos;
+
+        return { total, totalUnits, per, perDoos };
+    }
+
+
+    function normStickered(v) {
+        if (typeof v === 'string') {
+            const raw = v.trim().toLowerCase();
+            if (['2','us','usa','us stickered'].includes(raw)) return 2;
+            if (['1','true','yes','y','stickered'].includes(raw)) return 1;
+            return 0;
+        }
+        const num = parseInt(v, 10) || 0;
+        return num === 2 ? 2 : (num === 1 ? 1 : 0);
+    }
+
+    function renderStellingenHTML(items) {
+        if (!Array.isArray(items) || !items.length) return `<div class="line">Stellingen: —</div>`;
+
+        // Group by Location, then by pick status: US stickered, unstickered, regular stickered.
+        const byLoc = {};
+        for (const s of items) {
+            const name = s?.StellingNaam ?? s?.stelling_naam ?? '';
+            const loc  = s?.Location     ?? s?.location     ?? '';
+            const st   = normStickered(s?.Stickered ?? s?.stickered ?? 0);
+            if (!loc || !name) continue;
+            byLoc[loc] ||= { usStickered: [], unstickered: [], regularStickered: [] };
+            if (st === 2) byLoc[loc].usStickered.push(name);
+            else if (st === 1) byLoc[loc].regularStickered.push(name);
+            else byLoc[loc].unstickered.push(name);
+        }
+
+        // Build cards
+        const cards = Object.entries(byLoc).map(([loc, grp]) => {
+            grp.usStickered.sort();
+            grp.unstickered.sort();
+            grp.regularStickered.sort();
+            const secUs = grp.usStickered.length
+            ? `<div class="stelling-section us-stickered">US stickered</div>
+                <div class="stelling-chips">${grp.usStickered.slice(0, 3).map(n => `<span class="stelling-chip us-stickered">${escapeHtml(n)}</span>`).join('')}${grp.usStickered.length > 3 ? `<span class="stelling-chip">+${grp.usStickered.length - 3} more</span>` : ''}</div>`
+            : '';
+            const sec0 = grp.unstickered.length
+            ? `<div class="stelling-section unstickered">Unstickered</div>
+                <div class="stelling-chips">${grp.unstickered.slice(0, 3).map(n => `<span class="stelling-chip">${escapeHtml(n)}</span>`).join('')}${grp.unstickered.length > 3 ? `<span class="stelling-chip">+${grp.unstickered.length - 3} more</span>` : ''}</div>`
+            : '';
+            const sec1 = grp.regularStickered.length
+            ? `<div class="stelling-section regular-stickered">Stickered</div>
+                <div class="stelling-chips">${grp.regularStickered.slice(0, 3).map(n => `<span class="stelling-chip regular-stickered">${escapeHtml(n)}</span>`).join('')}${grp.regularStickered.length > 3 ? `<span class="stelling-chip">+${grp.regularStickered.length - 3} more</span>` : ''}</div>`
+            : '';
+            return `<div class="stelling-card">
+                    <h4>${escapeHtml(loc)}</h4>
+                    ${secUs}${sec0}${sec1 || (!secUs && !sec0 && !sec1 ? '<div class="line">—</div>' : '')}
+                    </div>`;
+        });
+
+        return `<div class="stellingen">${cards.join('')}</div>`;
+    }
+
+    function renderLocationGroupsHTML(product) {
+        const groups = product.locationGroups;
+        if (!groups) return renderStellingenHTML(product.stellingen || []);
+        const multiplier = Math.max(1, Number(groups.multiplier) || 1);
+        const sections = multiplier > 1
+            ? [[`Sets (×${multiplier})`, groups.own || []], ['Singles', groups.singles || []]]
+            : [[groups.has_variants ? 'Singles — shared locations' : '', groups.own || []]];
+        return sections.map(([label, shelves]) => `<div class="product-location-group">
+            ${label ? `<h3>${escapeHtml(label)}</h3>` : ''}
+            ${shelves.length ? renderStellingenHTML(shelves) : '<div class="line">Not assigned</div>'}
+        </div>`).join('');
+    }
+
+    function renderProductSectionsHTML(products, totalBoxes = 0) {
+        if (!Array.isArray(products) || !products.length) {
+            return renderStellingenHTML(currentStellingen || []);
+        }
+        if (products.length === 1 && !mixSku?.value.trim()) {
+            return renderLocationGroupsHTML(products[0]);
+        }
+
+        return products.map(product => {
+            const heading = product.title || product.asin || '';
+            const productItems = parseInt(product.itemsPerBox || '', 10) || 0;
+            const productTotal = productItems && totalBoxes ? productItems * totalBoxes : 0;
+            return `<section class="product-stellingen">
+                <div class="title product-title">${escapeHtml(heading)}</div>
+                <div class="line">ASIN: ${escapeHtml(product.asin || '')}</div>
+                ${product.fnsku ? `<div class="line">FNSKU: ${escapeHtml(product.fnsku)}</div>` : ''}
+                ${product.itemsPerBox ? `<div class="line">Aantal per doos: <span class="big">${escapeHtml(product.itemsPerBox)}</span></div>` : ''}
+                ${productTotal ? `<div class="line">Totaal aantal: <span class="big">${productTotal}</span></div>` : ''}
+                ${renderLocationGroupsHTML(product)}
+            </section>`;
+        }).join('');
+    }
+
+    function paginatePreview() {
+        const pages = Array.from(preview.querySelectorAll('.page'));
+        let page = pages[0];
+        if (!page) return;
+
+        const sections = Array.from(page.querySelectorAll('.product-stellingen'));
+        if (!sections.length) return;
+
+        const pageBottom = p => p.getBoundingClientRect().top + p.clientHeight;
+        for (const section of sections) {
+            if (section.getBoundingClientRect().bottom <= pageBottom(page)) continue;
+
+            const nextPage = document.createElement('div');
+            nextPage.className = 'page continuation-page';
+            preview.appendChild(nextPage);
+            page = nextPage;
+            nextPage.appendChild(section);
+        }
+    }
+
+
+    function renderPreview() {
+        const asinItems = parseAsins(asin?.value);
+        const asins = asinItems.map(item => item.asin);
+        const mixTitle = mixSku?.value.trim();
+        const title = mixTitle || fetchedTitle || asins.join(', ');
+        const { total, totalUnits, per, perDoos } = computeTotals();
+        const list = (letters?.value || '')
+          .split(/[,\s]+/)
+          .filter(Boolean);
+
+        const stellingenLine = renderProductSectionsHTML(productSections || [], total);
+
+        preview.innerHTML = `
+        <div class="page">
+            <div class="usa-badge">USA</div>
+            ${container?.value.trim() ? `<div class="container-number">${escapeHtml(container.value.trim())}</div>` : ''}
+            <div class="title">${escapeHtml(title || '—')}</div>
+            ${mixTitle ? `<div class="line">Mix SKU: ${escapeHtml(mixTitle)}</div>` : ''}
+            <div class="line">ASIN${asins.length === 1 ? '' : 's'}: ${escapeHtml(asins.join(', ') || '')}</div>
+            <div class="line">FNSKU${(fnsku?.value.trim() || '').split(/[,\n;]+/).filter(Boolean).length === 1 ? '' : 's'}: ${escapeHtml(fnsku?.value.trim() || '')}</div>
+
+            ${stellingenLine}
+
+            ${list.length ? `<div class="pallets">Pallets: ${escapeHtml(list.join(', '))}</div>` : `<div class="pallets">Pallets: —</div>`}
+            <div class="line">Dozen per pallet: <span class="big">${per || '—'}</span></div>
+            <div class="line">Aantal per doos: <span class="big">${perDoos || '—'}</span></div>
+            <div class="line">Totaal aantal units: <span class="big">${Number.isFinite(totalUnits) ? totalUnits : '—'}</span></div>
+        </div>
+        `;
+        requestAnimationFrame(paginatePreview);
+    }
+
+    async function fetchStellingen(asinVal) {
+        try {
+        const res = await fetch(`/api/stellingen/${encodeURIComponent(asinVal)}?grouped=1`);
+        if (res.ok) return await res.json();
+        } catch {}
+        return [];
+    }
+
+    async function fetchInfo() {
+        const asinItems = parseAsins(asin?.value);
+        if (!asinItems.length) {
+        fetchedTitle = '';
+        currentStellingen = [];
+        productSections = [];
+        renderPreview();
+        return;
+        }
+        try {
+        const sections = await Promise.all(asinItems.map(async item => {
+            const val = item.asin;
+            const [prodRes, locationData] = await Promise.all([
+                fetch(`/api/product/${encodeURIComponent(val)}`).then(r => r.ok ? r.json() : {}),
+                fetchStellingen(val)
+            ]);
+            return {
+                asin: val,
+                itemsPerBox: item.itemsPerBox || '',
+                fnsku: item.fnsku || '',
+                title: prodRes?.title || '',
+                stellingen: Array.isArray(locationData) ? locationData : (locationData?.own || []),
+                locationGroups: !Array.isArray(locationData) && locationData?.own ? locationData : null
+            };
+        }));
+        productSections = sections;
+        fetchedTitle = sections.length === 1 ? (sections[0].title || '') : '';
+        currentStellingen = sections.length === 1 ? (sections[0].stellingen || []) : [];
+        } catch {
+        fetchedTitle = '';
+        currentStellingen = [];
+        productSections = [];
+        } finally {
+        renderPreview();
+        }
+    }
+
+    [asin, fnsku, mixSku, letters, dozen, totalOverride, container, amount].forEach(el => {
+        if (!el) return;
+        el.addEventListener('input', el === asin ? fetchInfo : renderPreview);
+    });
+
+    if (printBtn) {
+        printBtn.classList.add('no-print'); // hide this button on print
+        printBtn.addEventListener('click', () => window.print());
+    }
+    fetchInfo();
+    renderPreview();
+  </script>
+
+</body>
+</html>
+{% endblock %}

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Edit Purchase</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+
+    <!-- Include jQuery for collapsible functionality -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <!-- Include Select2 CSS and JS for searchable dropdowns -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
+
+    <style>
+        .collapsible {
+            background-color: #f4f4f4;
+            color: #333;
+            cursor: pointer;
+            padding: 10px;
+            width: 100%;
+            border: none;
+            text-align: left;
+            outline: none;
+            font-size: 16px;
+            margin: 5px 0;
+        }
+
+        .active, .collapsible:hover {
+            background-color: #ccc;
+        }
+
+        .content {
+            padding: 0 18px;
+            display: none;
+            overflow: hidden;
+            background-color: #f9f9f9;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav>
+            <ul>
+                <li><a href="{{ url_for('logout') }}">Log Out</a></li>
+                <li><a href="{{ url_for('search_results') }}">Home</a></li>
+                <li><a href="{{ url_for('product_creation') }}">Product Creation</a></li>
+            </ul>
+        </nav>
+    </header>
+    <h1>Edit Shipment</h1>
+    <form method="POST">
+        {{ shipment_form.hidden_tag() }}
+        <p>{{ shipment_form.purchase_id.label }}: {{ shipment_form.purchase_id() }}</p>
+        <p>{{ shipment_form.shipment_date.label }}: {{ shipment_form.shipment_date() }}</p>
+        <p>{{ shipment_form.packing_slip_number.label }}: {{ shipment_form.packing_slip_number(size=20) }}</p>
+        <p>{{ shipment_form.submit() }}</p>
+    </form>
+    <p><a href="{{ url_for('purchase_management') }}">Back to Purchase Management</a></p>
+</body>
+</html>

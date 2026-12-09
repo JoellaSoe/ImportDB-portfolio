@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+{% block content %}
+<h2><img src="https://keepaapi.readthedocs.io/en/latest/_static/keepa-logo.png" style="max-width: 150px;"> Search</h2>
+
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>ASIN of EAN:</label>
+    <input type="text" name="asin" value="{{ asin or '' }}" required>
+    <button type="submit">Import</button>
+</form>
+
+<div class="row mb-4 mt-4">
+    <div class="col-12">
+    <label for="keepa_domain_picker" class="form-label">Keepa Domain:</label>
+    <select id="keepa_domain_picker" class="form-select select2-marketplace">
+        <option value="3"  {% if keepa_domain == 3 %}selected{% endif %}>Amazon.de (Germany)</option>
+        <option value="1"  {% if keepa_domain == 1 %}selected{% endif %}>Amazon.com (US)</option>
+        <option value="2"  {% if keepa_domain == 2 %}selected{% endif %}>Amazon.co.uk (UK)</option>
+        <option value="4"  {% if keepa_domain == 4 %}selected{% endif %}>Amazon.fr (France)</option>
+        <option value="5"  {% if keepa_domain == 5 %}selected{% endif %}>Amazon.co.jp (Japan)</option>
+        <option value="6"  {% if keepa_domain == 6 %}selected{% endif %}>Amazon.ca (Canada)</option>
+        <option value="8"  {% if keepa_domain == 8 %}selected{% endif %}>Amazon.it (Italy)</option>
+        <option value="9"  {% if keepa_domain == 9 %}selected{% endif %}>Amazon.es (Spain)</option>
+        <option value="10" {% if keepa_domain == 10 %}selected{% endif %}>Amazon.in (India)</option>
+        <option value="11" {% if keepa_domain == 11 %}selected{% endif %}>Amazon.com.mx (Mexico)</option>
+    </select>
+    </div>
+</div>
+
+{% if result_msg %}
+<p>{{ result_msg }}</p>
+{% endif %}
+
+{% if asin %}
+<hr>
+
+{% if images and images|length > 0 %}
+    <img src="{{ images[0] }}" style="max-width:200px; border-radius:8px; margin-bottom:10px;">
+{% endif %}
+{% if title %}
+    <h1>{{ title }}</h1>
+{% endif %}
+
+<h3>Keepa Graph for {{ asin }}</h3>
+{% if monthly_sold is not none %}
+<div class="mb-3 p-3 border rounded bg-light">
+    <strong>Est. 90 day Units Sold (Keepa rank drops):</strong>
+    {{ monthly_sold }}
+</div>
+{% endif %}
+{% if last_buybox or avg_buybox %}
+    <div class="mb-3 p-3 border rounded bg-light">
+        {% if last_buybox %}
+            <div><strong>Last BuyBox:</strong> {{ currency }}{{ "%.2f"|format(last_buybox) }}</div>
+        {% endif %}
+        {% if avg_buybox %}
+            <div><strong>Average BuyBox:</strong> {{ currency }}{{ "%.2f"|format(avg_buybox) }}</div>
+        {% endif %}
+    </div>
+{% endif %}
+
+
+<div id="dateRanges" style="margin-bottom:10px;">
+    <button data-range="1D">1D</button>
+    <button data-range="1W">1W</button>
+    <button data-range="1M">1M</button>
+    <button data-range="3M">3M</button>
+    <button data-range="1Y">1Y</button>
+    <button data-range="ALL">ALL</button>
+</div>
+
+<div id="keepaRangeLabel" class="mb-2 fw-bold" style="font-size: 16px;">
+    Showing last 3 months
+</div>
+
+<canvas id="keepaChart" height="120"></canvas>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/luxon"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const pick = document.getElementById("keepa_domain_picker");
+    if (!pick) return;
+
+    pick.addEventListener("change", function () {
+        const asinField = document.querySelector('input[name="asin"]');
+        const asin = asinField ? asinField.value.trim() : "";
+
+        const domain = pick.value;
+
+        if (!asin) {
+            // No ASIN yet → just reload with selected domain
+            const params = new URLSearchParams(window.location.search);
+            params.set("keepa_domain", domain);
+            window.location.search = "?" + params.toString();
+            return;
+        }
+
+        //--------------------------
+        // AUTO-IMPORT via POST
+        //--------------------------
+
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = "/keepa/search";
+
+        form.innerHTML = `
+            <input type="hidden" name="csrf_token" value="${document.querySelector('input[name="csrf_token"]').value}">
+            <input type="hidden" name="asin" value="${asin}">
+            <input type="hidden" name="keepa_domain" value="${domain}">
+        `;
+
+        document.body.appendChild(form);
+        form.submit();
+    });
+});
+</script>
+
+
+
+{% if asin %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+        const graph = {{ graph|tojson|safe }};
+        const asin = "{{ asin }}";
+
+        const dataKeys = ["amazon", "new", "used", "rank", "buybox"];
+        const hasAnyData = dataKeys.some(k => graph[k] && graph[k].length > 0);
+
+        if (!hasAnyData) return;
+
+
+        function findClosestBefore(data, hoveredTs) {
+            let result = null;
+            for (let i = 0; i < data.length; i++) {
+                if (data[i].x.getTime() <= hoveredTs) {
+                    result = data[i];
+                } else {
+                    break;
+                }
+            }
+            return result;
+        }
+
+        function convertPrice(data) {
+            return data
+                .map(d => ({
+                    x: new Date((d.ts * 60000) + Date.UTC(2011, 0, 1)),
+                    y: d.value / 100
+                }))
+                .filter(p => p.x.getFullYear() > 2015); // drop bogus old data
+        }
+
+        function convertRank(data) {
+            return data
+                .map(d => ({
+                    x: new Date((d.ts * 60000) + Date.UTC(2011, 0, 1)),
+                    y: d.value
+                }))
+                .filter(p => p.x.getFullYear() > 2015); // drop bogus old data
+        }
+
+    const customTooltip = {
+        callbacks: {
+            beforeBody: function(context) {
+
+                const hoveredTs = context[0].parsed.x;  // always available
+                const currency = "{{ currency }}";
+                const results = [];
+
+                function buildLabel(label, dataset, isPrice) {
+                    const best = findClosestBefore(dataset.data, hoveredTs);
+                    if (!best) return label + ": (no data yet)";
+                    if (isPrice)
+                        return label + currency + best.y.toFixed(2);
+                    return label + ": " + best.y.toLocaleString();
+                }
+
+                const chart = context[0].chart;
+
+                const amazon = chart.data.datasets[0];
+                const newp   = chart.data.datasets[1];
+                const used   = chart.data.datasets[2];
+                const rank   = chart.data.datasets[3];
+                const buybox   = chart.data.datasets[4];
+
+                results.push(buildLabel("Amazon Price", amazon, true));
+                results.push(buildLabel("New", newp, true));
+                results.push(buildLabel("Used", used, true));
+                results.push(buildLabel("Sales Rank", rank, false));
+                results.push(buildLabel("BuyBox", buybox, true));
+
+                return results;
+            }
+        }
+    };
+
+
+    const amazon = convertPrice(graph.amazon);
+    const newp   = convertPrice(graph.new);
+    const used   = convertPrice(graph.used);
+    const rank   = convertRank(graph.rank);
+    const buybox   = convertPrice(graph.buybox);
+
+    const ctx = document.getElementById("keepaChart");
+    const chart = new Chart(ctx, {
+        type: "line",
+        data: {
+            datasets: [
+                {
+                    label: "Amazon Price",
+                    data: amazon,
+                    borderColor: "#D42D0F",
+                    pointRadius: 0,
+                    borderWidth: 2,
+                    yAxisID: "price",
+                    stepped: true,
+                    spanGaps: true,
+                    hidden: true
+                },
+                {
+                    label: "New",
+                    data: newp,
+                    borderColor: "#C7C10E",
+                    pointRadius: 0,
+                    borderWidth: 2,
+                    yAxisID: "price",
+                    stepped: true,
+                    spanGaps: true,
+                    hidden: true
+                },
+                {
+                    label: "Used",
+                    data: used,
+                    borderColor: "#AA55FF",
+                    pointRadius: 0,
+                    borderWidth: 2,
+                    yAxisID: "price",
+                    stepped: true,
+                    spanGaps: true,
+                    hidden: true
+                },
+                {
+                    label: "Sales Rank",
+                    data: rank,
+                    borderColor: "#00aa00",
+                    backgroundColor: "rgba(0, 170, 0, 0.15)",
+                    yAxisID: "rank",
+                    fill: true,
+                    pointRadius: 0,
+                    borderWidth: 1.5
+                },
+                {
+                    label: "BuyBox",
+                    data: buybox,
+                    borderColor: "#ff00aa",
+                    pointRadius: 0,
+                    borderWidth: 2,
+                    yAxisID: "price",
+                    stepped: true,
+                    spanGaps: true
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            interaction: {
+                mode: "nearest",
+                intersect: false,
+                axis: "x"
+            },
+            plugins: {
+                tooltip: customTooltip
+            },
+            scales: {
+                x: {
+                    type: "time"
+                },
+                price: {
+                    position: "left",
+                    title: { display: true, text: "Price (€)" },
+                },
+                rank: {
+                    position: "right",
+                    title: { display: true, text: "Sales Rank" },
+                    suggestedMin: 0,
+                    suggestedMax: Math.max(...rank.map(p => p.y)) * 1.05,
+                    grid: { drawOnChartArea: false }
+                }
+            }
+        }
+    });
+    // ---- DATE RANGE FILTERING ---- //
+
+    // Build list of all populated datasets
+    const allSeries = [amazon, newp, used, rank, buybox].filter(s => s.length > 0);
+
+    // Compute global min/max
+    const fullMin = Math.min(...allSeries.map(s => s[0].x.getTime()));
+    const fullMax = Math.max(...allSeries.map(s => s[s.length - 1].x.getTime()));
+
+    const rangeButtons = document.querySelectorAll("#dateRanges button");
+
+    function applyRange(range) {
+        let min = fullMin;
+        let max = fullMax;
+        let rangeText = "";
+        const now = fullMax;
+
+        if (range === "1D") {
+            min = now - 1 * 24 * 60 * 60 * 1000;
+            rangeText = "Showing last 1 day";
+        }
+        else if (range === "1W") {
+            min = now - 7 * 24 * 60 * 60 * 1000;
+            rangeText = "Showing last 1 week";
+        }
+        else if (range === "1M") {
+            min = now - 30 * 24 * 60 * 60 * 1000;
+            rangeText = "Showing last 1 month";
+        }
+        else if (range === "3M") {
+            min = now - 90 * 24 * 60 * 60 * 1000;
+            rangeText = "Showing last 3 months";
+        }
+        else if (range === "1Y") {
+            min = now - 365 * 24 * 60 * 60 * 1000;
+            rangeText = "Showing last 1 year";
+        }
+        else if (range === "ALL") {
+            min = fullMin;
+            max = fullMax;
+            rangeText = "Showing all available data";
+        }
+
+        chart.options.scales.x.min = min;
+        chart.options.scales.x.max = max;
+        chart.update();
+
+        document.getElementById("keepaRangeLabel").textContent = rangeText;
+    }
+
+    // Attach handlers *ONCE*
+    rangeButtons.forEach(btn => {
+        btn.addEventListener("click", () => applyRange(btn.dataset.range));
+    });
+
+    // Default range
+    applyRange("3M");
+
+
+});
+</script>
+{% endif %}
+{% endblock %}

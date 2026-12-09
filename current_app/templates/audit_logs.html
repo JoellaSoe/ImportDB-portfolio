@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}Audit History{% endblock %}
+
+{% block content %}
+  <h1>
+    {% if product_id and stelling_id %}
+      History for product {{ product_id }} on stelling {{ stelling_id }}
+    {% elif product_id %}
+      History for product {{ product_id }}
+    {% elif stelling_id %}
+      History for stelling {{ stelling_id }}
+    {% else %}
+      All audit entries
+    {% endif %}
+  </h1>
+
+  <p>
+    <a href="{{ url_for('audit_logs') }}">View all</a>
+    {% if product_id %}
+      · <a href="{{ url_for('audit_logs', stelling_id=stelling_id) if stelling_id else url_for('audit_logs', stelling_id=None) }}">Clear product filter</a>
+    {% endif %}
+    {% if stelling_id %}
+      · <a href="{{ url_for('audit_logs', product_id=product_id) if product_id else url_for('audit_logs', product_id=None) }}">Clear stelling filter</a>
+    {% endif %}
+  </p>
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>When</th>
+        <th>Who</th>
+        <th>Action</th>
+        <th>Product</th>
+        <th>Stelling</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for log in logs %}
+        <tr>
+          <td>{{ log.id }}</td>
+          <td>{{ log.changed_at }}</td>
+          <td>{{ log.changed_by }}</td>
+          <td>{{ log.action }}</td>
+          <td>
+            {% if log.product_id %}
+              <a href="{{ url_for('audit_logs', product_id=log.product_id) }}">
+                {{ log.product_title or log.product_id }}
+              </a>
+            {% endif %}
+          </td>
+          <td>
+            {% if log.stelling_id %}
+              <a href="{{ url_for('audit_logs', stelling_id=log.stelling_id) }}">
+                {{ log.stelling_name or log.stelling_id }}({{ log.location or '' }})
+              </a>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr>
+          <td colspan="8">No audit entries found.</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

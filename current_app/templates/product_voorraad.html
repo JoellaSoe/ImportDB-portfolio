@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Product Voorraad{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .product-image {
+        max-width: 150px;
+        max-height: 150px;
+    }
+    .location-section {
+        margin-bottom: 30px;
+    }
+    .stickered-badge {
+        margin-left: 10px;
+    }
+        /* Allow list item content to wrap instead of forcing one line */
+    .list-group-item {
+        flex-wrap: wrap;
+        white-space: normal;
+    }
+
+    /* Ensure the right-side buttons/badges wrap below when needed */
+    .list-group-item > * {
+        margin-bottom: 5px;
+    }
+
+    /* Force button groups to not overflow on small screens */
+    @media (max-width: 576px) {
+        .list-group-item .btn-group,
+        .list-group-item .toggle-stickered {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .list-group-item .btn-group .btn,
+        .list-group-item .toggle-stickered {
+            flex: 1 1 auto;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <h2>Product Voorraad</h2>
+    <a href="{{ url_for('search') }}" class="btn btn-secondary mb-3">New Search</a>
+
+    <!-- Flash Messages -->
+    <!-- {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %} -->
+
+    <!-- Loop through each product -->
+    {% for product in products %}
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>{{ product['ProductTitle'] }}</strong> (ASIN: {{ product['ASIN'] }})
+                    Doos: {{ product['Carton'] }} Land: {{ product['Country'] }}
+                </div>
+                <div>
+                    <a href="{{ url_for('manage_stellingen_for_product', product_id=product['idProductInfo']) }}" class="btn btn-info btn-sm">Manage Stellingen</a>
+                    <a href="{{ url_for('product_detail', idProductInfo=product['idProductInfo']) }}" class="btn btn-info btn-sm">View Details</a>
+                </div>
+            </div>
+            <a href="{{ url_for('audit_logs', product_id=product.idProductInfo) }}"
+                class="btn btn-sm btn-outline-secondary">
+                View history
+            </a>
+
+            <div class="card-body">
+                <!-- Product Image -->
+                {% if product['Image'] %}
+                    <img src="{{ product['Image'] }}" alt="Product Image" class="product-image mb-3">
+                {% else %}
+                    <p>No image available.</p>
+                {% endif %}
+
+                {% set location_groups = location_groups_by_product.get(product.idProductInfo) %}
+                {% if location_groups and location_groups.multiplier > 1 %}
+                  {% with singles_only=true, show_location_count=true %}{% include "partials/product_locations.html" %}{% endwith %}
+                {% endif %}
+                <!-- Stellingen per Location -->
+                <h5>{{ "Sets (×" ~ location_groups_by_product[product.idProductInfo].multiplier ~ ")" if location_groups_by_product[product.idProductInfo].multiplier > 1 else ("Singles — shared locations" if location_groups_by_product[product.idProductInfo].has_variants else "Stellingen") }} ({{ location_groups.own|length if location_groups else 0 }})</h5>
+                {% if product_stellingen[product['idProductInfo']] %}
+                    {% for location, stels in product_stellingen[product['idProductInfo']].items() %}
+                        <div class="location-section">
+                            <h6>{{ location }}</h6>
+                            <ul class="list-group">
+                                {% for stelling in stels %}
+                                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <a href="{{ url_for('stelling_products', stelling_ids=[stelling['StellingId']]) }}">
+                                        {{ stelling['StellingNaam'] }}
+                                    </a>
+                                    <span class="badge bg-info ms-2">{{ stelling['PalletType'] }}</span>
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        {% if stelling['Stickered'] == 2 %}
+                                            <span class="badge bg-primary" title="Stickered USA"><i class="bi bi-flag"></i> Stickered USA</span>
+                                            <button class="btn btn-sm btn-warning toggle-stickered"
+                                                data-stelling-id="{{ stelling['StellingId'] }}"
+                                                data-product-id="{{ stelling['idProductInfo'] }}"
+                                                data-stickered="{{ stelling['Stickered'] }}"
+                                                data-new-stickered="0">
+                                                Unmark Stickered
+                                            </button>
+                                        {% elif stelling['Stickered'] == 1 %}
+                                            <span class="badge bg-success" title="Stickered (EU)"><i class="bi bi-stickies"></i> Stickered</span>
+                                            <button class="btn btn-sm btn-warning toggle-stickered"
+                                                data-stelling-id="{{ stelling['StellingId'] }}"
+                                                data-product-id="{{ stelling['idProductInfo'] }}"
+                                                data-stickered="1">
+                                                Unmark Stickered
+                                            </button>
+                                        {% else %}
+                                            <span class="badge bg-secondary" title="Not Stickered"><i class="bi bi-stickies-fill"></i> Not Stickered</span>
+                                            <div class="btn-group">
+                                                <button class="btn btn-sm btn-success toggle-stickered"
+                                                    data-stelling-id="{{ stelling['StellingId'] }}"
+                                                    data-product-id="{{ stelling['idProductInfo'] }}"
+                                                    data-stickered="0"
+                                                    data-new-stickered="1">
+                                                    Stickered (EU)
+                                                </button>
+                                                <button class="btn btn-sm btn-primary toggle-stickered"
+                                                    data-stelling-id="{{ stelling['StellingId'] }}"
+                                                    data-product-id="{{ stelling['idProductInfo'] }}"
+                                                    data-stickered="0"
+                                                    data-new-stickered="2">
+                                                    Stickered USA
+                                                </button>
+                                            </div>
+                                        {% endif %}
+
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p>No stellingen available for this product.</p>
+                {% endif %}
+            </div>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- Initialize Bootstrap Tooltips and Stickered Toggle -->
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+        tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl)
+        });
+
+        document.querySelectorAll(".toggle-stickered").forEach(button => {
+            button.addEventListener("click", function() {
+                let stellingId = this.getAttribute("data-stelling-id");
+                let productId = this.getAttribute("data-product-id");
+                let currentStickered = this.getAttribute("data-stickered");
+
+                // Fetch the CSRF token from meta or hidden field
+                let csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") ||
+                                document.querySelector('input[name="csrf_token"]')?.value;
+
+                fetch(`/adjust_stickered/${stellingId}/${productId}`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Requested-With": "XMLHttpRequest",
+                        "X-CSRFToken": csrfToken
+                    },
+                    body: JSON.stringify({
+                        stickered: this.getAttribute("data-new-stickered") || (currentStickered == "1" ? 0 : 1)
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert("Failed to update stickered status.");
+                    }
+                })
+                .catch(error => console.error("Error:", error));
+            });
+        });
+    });
+</script>
+{% endblock %}

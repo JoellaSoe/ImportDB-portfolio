@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+<!DOCTYPE html>
+<html lang="en">
+{% block head %}
+<head>
+  <meta charset="UTF-8">
+  <title>Bulk Set Pallet Size</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+</head>
+{% endblock %}
+{% block content %}
+<body>
+  <div class="container mt-5">
+    <h2>Bulk Set Pallet Size</h2>
+    <a href="{{ url_for('search') }}" class="btn btn-secondary mb-3">New Search</a>
+
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="mb-3">
+        <label for="bulk-location-select" class="form-label">Location</label>
+        <select id="bulk-location-select" class="form-select">
+          <option value="">All locations</option>
+          <option value="Loods">Loods</option>
+          <option value="Ampèrestraat">Ampèrestraat</option>
+          <option value="Kelvinstraat">Kelvinstraat</option>
+        </select>
+        <div class="form-text">Your location stays selected in this browser until you change it, including after saving.</div>
+      </div>
+
+      <div class="mb-3">
+        <label for="stelling-select" class="form-label">Occupied stellingen</label>
+        <select id="stelling-select" name="stelling_ids" class="form-select" multiple>
+          <option value="" disabled>Select stellingen</option>
+        </select>
+        <div class="form-text">Search and choose occupied stellingen in the selected location to update.</div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Set pallet size</label>
+        <div class="d-flex gap-3">
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="size_mode" id="bulk_large" value="large" required>
+            <label class="form-check-label" for="bulk_large">Large (IsLarge=1)</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="size_mode" id="bulk_euro" value="euro">
+            <label class="form-check-label" for="bulk_euro">Euro (IsLarge=0)</label>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Update</button>
+    </form>
+
+    <a href="{{ url_for('search') }}" class="btn btn-secondary mt-3">Back to Search</a>
+  </div>
+{% endblock %}
+{% block extra_scripts %}
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    $(function(){
+      const storageKey = 'bulkPalletSize.location';
+      const $location = $('#bulk-location-select');
+      const $stellingen = $('#stelling-select');
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (saved !== null) {
+          $location.val(saved);
+          if ($location.val() === null) $location.val('');
+        }
+      } catch (error) {
+        // Filtering still works if browser storage is unavailable.
+      }
+
+      function setupStellingen() {
+        $stellingen.select2({
+        placeholder: 'Search occupied stellingen',
+        allowClear: true,
+        closeOnSelect: false,
+        ajax: {
+          url: "{{ url_for('fetch_stellingen', product_id=0) }}",
+          dataType: 'json',
+          delay: 250,
+          data: function(params){ return { q: params.term || '', location: $location.val() || '' }; },
+          processResults: function(data){ return { results: data.results }; },
+          cache: true
+        }
+        });
+      }
+      setupStellingen();
+      $stellingen.on('select2:select', function(){ $(this).select2('open'); });
+      $location.on('change', function(){
+        try { localStorage.setItem(storageKey, $location.val() || ''); } catch (error) {}
+        // Replace the old widget so pending searches cannot repopulate its old location.
+        $stellingen.select2('destroy').empty();
+        setupStellingen();
+      });
+
+      // Close when clicking outside
+      $(document).on('mouseup', function(e){
+        if ($('.select2-container--open').length &&
+            !$(e.target).closest('.select2-container, .select2-selection').length) {
+          $stellingen.select2('close');
+        }
+      });
+    });
+  </script>
+  {% endblock %}
+</body>
+</html>

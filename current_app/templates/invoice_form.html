@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% set editing = inv is defined %}
+{% block title %}{{ 'Edit' if editing else 'New' }} invoice{% endblock %}
+{% block extra_styles %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='css/invoices.css') }}">{% endblock %}
+{% block content %}
+<main class="invoice-workspace">
+  <div class="invoice-toolbar"><h1>{{ 'Edit' if editing else 'New' }} invoice</h1><a class="btn btn-outline-secondary" href="{{ url_for('invoices_list') }}">Back to invoices</a></div>
+  <form method="post" enctype="multipart/form-data" id="invoice-form" data-context-url="{{ url_for('api_product_receiving_context') }}" data-search-url="{{ url_for('search_products') }}" data-invoice-id="{{ inv.invoice_id if editing else '' }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3 mb-4">
+      <div class="col-md-4"><label for="supplier">Supplier</label><input id="supplier" name="supplier_name" class="form-control" required value="{{ inv.supplier_name if editing else '' }}"></div>
+      <div class="col-md-4"><label for="invoice-number">Invoice #</label><input id="invoice-number" name="invoice_number" class="form-control" required value="{{ inv.invoice_number if editing else '' }}"></div>
+      <div class="col-md-4"><label for="invoice-date">Date</label><input id="invoice-date" type="date" name="invoice_date" class="form-control" required value="{{ inv.invoice_date if editing else '' }}"></div>
+      <div class="col-md-6"><label for="pdf-input">Invoice PDF{% if editing %} (leave empty to keep current PDF){% endif %}</label><input type="file" name="pdf_file" accept="application/pdf" class="form-control" id="pdf-input"></div>
+      {% if editing and inv.pdf_filename %}<div class="col-md-6 align-self-end"><a href="{{ url_for('invoice_pdf', invoice_id=inv.invoice_id) }}" target="_blank" rel="noopener">View current PDF</a></div>{% endif %}
+    </div>
+    <div class="invoice-pdf" id="pdf-preview-box" hidden><iframe id="pdf-preview-frame" title="Selected invoice PDF preview"></iframe></div>
+    <h2 class="h5">Products</h2>
+    <p class="text-muted small">All receipts for each product are shown automatically. Total invoiced includes the quantities entered below and all other saved invoices. Receipt selection is no longer required.</p>
+    <div id="lines"></div>
+    <button type="button" class="btn btn-outline-secondary" id="add-line">+ Add product</button>
+    <div class="mt-4 d-flex gap-2"><button class="btn btn-primary" type="submit">Save invoice</button><a class="btn btn-outline-secondary" href="{{ url_for('invoices_list') }}">Cancel</a></div>
+  </form>
+  <script type="application/json" id="invoice-existing-lines">{{ (lines if editing else [])|tojson }}</script>
+  <template id="invoice-line-template">
+    <section class="invoice-line border rounded p-3 mb-3 bg-white">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-6"><label>Product<select name="line_product_id" class="form-select line-product" required></select></label></div>
+        <div class="col-md-3"><label>Qty invoiced<input type="number" name="line_quantity" min="0" step="1" class="form-control qty-inv" required></label></div>
+        <div class="col-md-2"><span class="invoice-field-label">Total qty invoiced</span><strong class="line-total">—</strong></div>
+        <div class="col-md-1"><button type="button" class="btn btn-outline-danger remove-line" aria-label="Remove product line">×</button></div>
+      </div>
+      <div class="invoice-form-context" hidden><p class="context-status small" role="status" aria-live="polite"></p>
+        <div class="context-data" hidden>
+          <h3>All received shipments</h3>
+          <div class="table-responsive"><table class="table table-sm received-table"><thead><tr><th>Shipment #</th><th>Shipment date</th><th>Received date</th><th>Qty received</th><th>Packing slip</th><th>PO</th></tr></thead><tbody></tbody></table></div>
+          <p class="invoice-form-total">Total received: <span class="total-received"></span></p>
+          <h3>Purchase details</h3>
+          <div class="table-responsive"><table class="table table-sm purchase-table"><thead><tr><th>PO</th><th>Purchase date</th><th>Supplier</th><th>Qty ordered</th><th>Price</th><th>Currency</th><th>Location</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </section>
+  </template>
+</main>
+{% endblock %}
+{% block extra_scripts %}<script src="{{ url_for('static', filename='js/invoice-form.js') }}" defer></script>{% endblock %}

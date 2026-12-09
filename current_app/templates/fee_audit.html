@@ -1,0 +1,496 @@
+{% extends "base.html" %}
+
+{% block title %}Fee Audit{% endblock %}
+
+{% block viewport %}
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+{% endblock %}
+
+{% block head %}{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .fee-audit-wrap {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+
+  .toolbar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 12px;
+    border: 1px solid #e6e6e6;
+    border-radius: 10px;
+    background: #fafafa;
+    margin-bottom: 14px;
+  }
+
+  .toolbar .group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .toolbar label {
+    font-size: 12px;
+    color: #444;
+  }
+
+  select, button {
+    font: inherit;
+    font-size: 14px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid #cfcfcf;
+    background: #fff;
+  }
+
+  button {
+    cursor: pointer;
+    background: #111;
+    color: #fff;
+    border-color: #111;
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .status {
+    margin: 10px 0 14px 0;
+    font-size: 14px;
+    color: #333;
+  }
+
+  .status.error {
+    color: #b00020;
+    background: #ffecec;
+    border: 1px solid #ffd0d0;
+    padding: 10px 12px;
+    border-radius: 10px;
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .card {
+    border: 1px solid #e6e6e6;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #fff;
+  }
+
+  .card-header {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    gap: 12px;
+    padding: 12px;
+    border-bottom: 1px solid #efefef;
+    align-items: center;
+  }
+
+  .img-box {
+    width: 92px;
+    height: 92px;
+    border-radius: 10px;
+    border: 1px solid #e6e6e6;
+    overflow: hidden;
+    background: #f0f0f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #777;
+    font-size: 12px;
+  }
+
+  .img-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .card-title {
+    font-size: 16px;
+    font-weight: 650;
+    color: #111;
+    margin: 0 0 6px 0;
+    line-height: 1.25;
+  }
+
+  .meta-line {
+    font-size: 13px;
+    color: #444;
+    margin: 2px 0;
+  }
+
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  }
+
+  .dim {
+    display: inline-block;
+    padding: 2px 8px;
+    border: 1px solid #e7e7e7;
+    border-radius: 999px;
+    background: #fafafa;
+    margin-right: 6px;
+    margin-top: 4px;
+  }
+
+  .card-body {
+    padding: 12px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th, td {
+    padding: 8px 8px;
+    border-bottom: 1px solid #eeeeee;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    font-size: 12px;
+    color: #555;
+    font-weight: 650;
+    background: #fafafa;
+    border-top: 1px solid #eeeeee;
+  }
+
+  .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .market {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .small {
+    font-size: 12px;
+    color: #555;
+  }
+
+  .pill-neg {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fff0f0;
+    border: 1px solid #ffd0d0;
+    color: #b00020;
+    font-weight: 700;
+  }
+
+  .empty {
+    padding: 14px;
+    border: 1px dashed #d7d7d7;
+    border-radius: 12px;
+    color: #444;
+    background: #fcfcfc;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fee-audit-wrap">
+  <div class="toolbar">
+    <div class="group">
+      <label for="sortSel">Sort</label>
+      <select id="sortSel">
+        <option value="importtoys">Inventory (Importtoys)</option>
+        <option value="delta">Fee difference (delta)</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <label for="dirSel">Direction</label>
+      <select id="dirSel">
+        <option value="desc">High → Low</option>
+        <option value="asc">Low → High</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <button id="refreshBtn" type="button">Refresh</button>
+    </div>
+  </div>
+
+  <div id="status" class="status">Loading…</div>
+
+  <div id="cards" class="cards"></div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const statusEl = document.getElementById("status");
+    const cardsEl = document.getElementById("cards");
+    const sortSel = document.getElementById("sortSel");
+    const dirSel = document.getElementById("dirSel");
+    const refreshBtn = document.getElementById("refreshBtn");
+
+    // Defaults
+    if (sortSel) sortSel.value = "importtoys";
+    if (dirSel) dirSel.value = "desc";
+
+    function escapeHtml(s) {
+      const str = String(s ?? "");
+      return str
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function fmtDims(dims) {
+      if (!Array.isArray(dims) || dims.length !== 3) return "—";
+      const a = dims.map((x) => {
+        const n = Number(x);
+        return Number.isFinite(n) ? n.toFixed(2).replace(/\.00$/, "") : "—";
+      });
+      return `${a[0]} × ${a[1]} × ${a[2]} cm`;
+    }
+
+    function fmtWeight(w) {
+      const n = Number(w);
+      return Number.isFinite(n) ? `${Math.round(n)} g` : "—";
+    }
+
+    function fmtMoney(x) {
+      const n = Number(x);
+      return Number.isFinite(n) ? n.toFixed(2) : "—";
+    }
+
+    function setLoading(isLoading) {
+      if (refreshBtn) refreshBtn.disabled = isLoading;
+      if (sortSel) sortSel.disabled = isLoading;
+      if (dirSel) dirSel.disabled = isLoading;
+    }
+
+    function setStatus(text, isError) {
+      if (!statusEl) return;
+      statusEl.textContent = text;
+      statusEl.classList.toggle("error", !!isError);
+    }
+
+    function render(cardsInArrivalOrder) {
+      if (!cardsEl) return;
+      cardsEl.innerHTML = "";
+
+      if (!cardsInArrivalOrder || cardsInArrivalOrder.length === 0) {
+        const div = document.createElement("div");
+        div.className = "empty";
+        div.textContent = "No negative impacts found.";
+        cardsEl.appendChild(div);
+        return;
+      }
+
+      for (const cardModel of cardsInArrivalOrder) {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const header = document.createElement("div");
+        header.className = "card-header";
+
+        const imgBox = document.createElement("div");
+        imgBox.className = "img-box";
+
+        const imgUrl = typeof cardModel.image === "string" ? cardModel.image.trim() : "";
+        if (imgUrl) {
+          const img = document.createElement("img");
+          img.src = imgUrl;
+          img.alt = "";
+          img.loading = "lazy";
+          img.referrerPolicy = "no-referrer";
+          img.onerror = function () {
+            imgBox.innerHTML = "<span>no image</span>";
+          };
+          imgBox.appendChild(img);
+        } else {
+          imgBox.textContent = "no image";
+        }
+
+        const info = document.createElement("div");
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "card-title";
+        titleEl.textContent =
+          typeof cardModel.title === "string" && cardModel.title.trim()
+            ? cardModel.title.trim()
+            : "(no title)";
+
+        const asinLine = document.createElement("div");
+        asinLine.className = "meta-line mono";
+        asinLine.textContent = `ASIN: ${cardModel.asin}`;
+
+        const invLine = document.createElement("div");
+        invLine.className = "meta-line";
+        const imp = Number(cardModel.inventory_importtoys);
+        invLine.innerHTML = `Importtoys: <span class="pill-neg">${
+          Number.isFinite(imp) ? imp : escapeHtml(cardModel.inventory_importtoys ?? "—")
+        }</span>`;
+
+        const ourLine = document.createElement("div");
+        ourLine.className = "meta-line";
+        const ourDims = cardModel.our?.dims_cm;
+        const ourWeight = cardModel.our?.weight_g;
+        const ourTier = cardModel.our?.tier;
+        ourLine.innerHTML =
+          `<span class="dim"><b>Our:</b> ${escapeHtml(fmtDims(ourDims))}</span>` +
+          `<span class="dim"><b>Weight:</b> ${escapeHtml(fmtWeight(ourWeight))}</span>` +
+          `<span class="dim"><b>Tier:</b> ${escapeHtml(ourTier ?? "—")}</span>`;
+
+        info.appendChild(titleEl);
+        info.appendChild(asinLine);
+        info.appendChild(invLine);
+        info.appendChild(ourLine);
+
+        header.appendChild(imgBox);
+        header.appendChild(info);
+
+        const body = document.createElement("div");
+        body.className = "card-body";
+
+        const table = document.createElement("table");
+        table.innerHTML = `
+          <thead>
+            <tr>
+              <th>Market</th>
+              <th>Amazon (dims • weight • tier)</th>
+              <th>Our (dims • weight • tier)</th>
+              <th class="num">Amazon fee</th>
+              <th class="num">Our fee</th>
+              <th class="num">Delta</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        `;
+
+        const tbody = table.querySelector("tbody");
+
+        for (const r of cardModel.markets) {
+          const tr = document.createElement("tr");
+
+          const market = escapeHtml(r.market ?? "—");
+
+          const amazonDims = fmtDims(r.amazon?.dims_cm);
+          const amazonWeight = fmtWeight(r.amazon?.weight_g);
+          const amazonTier = escapeHtml(r.amazon?.tier ?? "—");
+
+          const ourDims2 = fmtDims(r.our?.dims_cm);
+          const ourWeight2 = fmtWeight(r.our?.weight_g);
+          const ourTier2 = escapeHtml(r.our?.tier ?? "—");
+
+          // IMPORTANT: keep fallback for now, but once you trust SP-API you can remove ?? r.amazon?.fee
+          const amazonFee = fmtMoney(r.amazon_fee);
+          const ourFee = fmtMoney(r.our_fee ?? r.our?.fee);
+          const delta = fmtMoney(r.delta_fee);
+
+          tr.innerHTML = `
+            <td class="market">${market}</td>
+            <td>
+              <div class="small">${escapeHtml(amazonDims)}</div>
+              <div class="small">${escapeHtml(amazonWeight)} • ${amazonTier}</div>
+            </td>
+            <td>
+              <div class="small">${escapeHtml(ourDims2)}</div>
+              <div class="small">${escapeHtml(ourWeight2)} • ${ourTier2}</div>
+            </td>
+            <td class="num">${escapeHtml(amazonFee)}</td>
+            <td class="num">${escapeHtml(ourFee)}</td>
+            <td class="num"><span class="pill-neg">${escapeHtml(delta)}</span></td>
+          `;
+          tbody.appendChild(tr);
+        }
+
+        body.appendChild(table);
+
+        card.appendChild(header);
+        card.appendChild(body);
+
+        cardsEl.appendChild(card);
+      }
+    }
+
+
+    async function load() {
+      const sort = (sortSel && sortSel.value) || "importtoys";
+      const dir = (dirSel && dirSel.value) || "desc";
+
+      setLoading(true);
+      setStatus("Loading…", false);
+      if (cardsEl) cardsEl.innerHTML = "";
+
+      const url = `/api/fee-audit?sort=${encodeURIComponent(sort)}&dir=${encodeURIComponent(dir)}&_=${Date.now()}`;
+
+      try {
+        const resp = await fetch(url, { credentials: "same-origin", cache: "no-store" });
+        if (!resp.ok) {
+          const txt = await resp.text();
+          throw new Error(`HTTP ${resp.status}: ${txt}`);
+        }
+
+        const data = await resp.json();
+        if (!data || data.ok !== true) {
+          throw new Error((data && (data.error || data.message)) ? (data.error || data.message) : "Unknown error");
+        }
+
+        const rows = Array.isArray(data.rows) ? data.rows : [];
+
+        const byAsin = new Map();
+        const cardsInArrivalOrder = [];
+
+        for (const r of rows) {
+          const asin = String(r.asin ?? "").trim();
+          if (!asin) continue;
+
+          let cardModel = byAsin.get(asin);
+          if (!cardModel) {
+            cardModel = {
+              asin: asin,
+              title: r.title ?? "",
+              image: r.image ?? "",
+              inventory_importtoys: r.inventory_importtoys,
+              our: r.our ?? null,
+              markets: []
+            };
+            byAsin.set(asin, cardModel);
+            cardsInArrivalOrder.push(cardModel);
+          }
+          cardModel.markets.push(r);
+        }
+
+        setStatus(`${rows.length} marketplace rows across ${cardsInArrivalOrder.length} ASINs`, false);
+        render(cardsInArrivalOrder);
+
+
+      } catch (err) {
+        setStatus(`Error: ${err && err.message ? err.message : String(err)}`, true);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    if (refreshBtn) refreshBtn.addEventListener("click", load);
+    if (sortSel) sortSel.addEventListener("change", load);
+    if (dirSel) dirSel.addEventListener("change", load);
+
+    load();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Cron Health{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-3">
+  <div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+      <h2 class="mb-1">Cron Health</h2>
+      <div class="text-muted small">
+        Source: <code>{{ crontab_path }}</code> &middot; Generated {{ generated_at }}
+      </div>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('cron_health') }}">Refresh</a>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <span class="badge text-bg-dark">Jobs: {{ summary.total }}</span>
+    <span class="badge text-bg-success">Logs OK: {{ summary.ok }}</span>
+    <span class="badge text-bg-warning text-dark">Warnings: {{ summary.warning }}</span>
+    <span class="badge text-bg-secondary">Unknown: {{ summary.unknown }}</span>
+  </div>
+
+  {% if not jobs %}
+    <div class="alert alert-warning">
+      No cron jobs found. Check the source path above.
+    </div>
+  {% endif %}
+
+  <div class="accordion" id="cronHealthAccordion">
+    {% for job in jobs %}
+      {% set badge_class = 'success' if job.status == 'ok' else 'warning text-dark' if job.status == 'warning' else 'secondary' %}
+      <div class="accordion-item">
+        <h2 class="accordion-header" id="cron-heading-{{ loop.index }}">
+          <button class="accordion-button collapsed" type="button"
+                  data-bs-toggle="collapse"
+                  data-bs-target="#cron-collapse-{{ loop.index }}"
+                  aria-expanded="false"
+                  aria-controls="cron-collapse-{{ loop.index }}">
+            <div class="w-100 pe-3">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge text-bg-{{ badge_class }}">{{ job.status }}</span>
+                <span class="fw-semibold">{{ job.label }}</span>
+                <code class="small">{{ job.schedule }}</code>
+              </div>
+              <div class="text-muted small text-truncate mt-1">{{ job.command }}</div>
+            </div>
+          </button>
+        </h2>
+        <div id="cron-collapse-{{ loop.index }}"
+             class="accordion-collapse collapse"
+             aria-labelledby="cron-heading-{{ loop.index }}"
+             data-bs-parent="#cronHealthAccordion">
+          <div class="accordion-body">
+            <dl class="row small mb-3">
+              <dt class="col-sm-2">Schedule</dt>
+              <dd class="col-sm-10"><code>{{ job.schedule }}</code></dd>
+
+              <dt class="col-sm-2">Command</dt>
+              <dd class="col-sm-10"><code style="white-space: pre-wrap;">{{ job.command }}</code></dd>
+
+              <dt class="col-sm-2">Log</dt>
+              <dd class="col-sm-10">
+                {% if job.log_path %}
+                  <code>{{ job.log_path }}</code>
+                {% else %}
+                  <span class="text-muted">No redirected log found in crontab line.</span>
+                {% endif %}
+              </dd>
+
+              <dt class="col-sm-2">Log status</dt>
+              <dd class="col-sm-10">
+                {% if job.log_stat %}
+                  {{ "{:,}".format(job.log_stat.size) }} bytes &middot; modified {{ job.log_stat.modified_at }}
+                {% else %}
+                  <span class="text-muted">Missing or unreadable</span>
+                {% endif %}
+              </dd>
+            </dl>
+
+            {% if job.error_lines %}
+              <div class="alert alert-warning py-2">
+                <div class="fw-semibold mb-1">Recent warning/error-looking lines</div>
+                <pre class="mb-0 small" style="white-space: pre-wrap;">{{ job.error_lines|join('\n') }}</pre>
+              </div>
+            {% endif %}
+
+            <div class="fw-semibold small mb-1">Latest log lines</div>
+            {% if job.log_lines %}
+              <pre class="bg-light border rounded p-2 small mb-0" style="white-space: pre-wrap; max-height: 320px; overflow: auto;">{{ job.log_lines|join('\n') }}</pre>
+            {% else %}
+              <div class="text-muted small">No log lines available.</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

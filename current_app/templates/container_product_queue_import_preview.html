@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Preview Container Queue Import{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="mb-0">Preview Queue Import</h2>
+      <div class="text-muted small">{{ filename }}</div>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('container_product_queue') }}">Back to queue</a>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="text-muted small">Rows</div>
+          <div class="fs-4 fw-bold">{{ rows|length }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="text-muted small">Will import</div>
+          <div class="fs-4 fw-bold text-success">{{ valid_count }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="text-muted small">Skipped</div>
+          <div class="fs-4 fw-bold text-danger">{{ skipped_count }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="text-muted small">Warnings</div>
+          <div class="fs-4 fw-bold text-warning">{{ warning_count }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <form method="POST" action="{{ url_for('container_product_queue_import_confirm', token=token) }}" class="mb-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary" type="submit" {% if valid_count == 0 %}disabled{% endif %}>
+      Confirm import {{ valid_count }} row(s)
+    </button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('container_product_queue') }}">Cancel</a>
+  </form>
+
+  <div class="card">
+    <div class="card-header fw-bold">Parsed rows</div>
+    <div class="card-body table-responsive">
+      <table class="table table-sm table-striped align-middle">
+        <thead>
+          <tr>
+            <th>Row</th>
+            <th>Status</th>
+            <th>Source product</th>
+            <th>Matched product</th>
+            <th>SKU</th>
+            <th>ASIN</th>
+            <th>Items</th>
+            <th>Pallets</th>
+            <th>Cartons</th>
+            <th>In carton</th>
+            <th style="min-width: 280px;">Notes</th>
+            <th style="min-width: 240px;">Warnings</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>{{ row.source_row }}</td>
+            <td>
+              {% if row.valid %}
+                {% if row.import_status == "added" %}
+                  <span class="badge text-bg-success">Added</span>
+                  <div class="small text-muted">No container link</div>
+                {% else %}
+                  <span class="badge text-bg-primary">Open</span>
+                {% endif %}
+              {% else %}
+                <span class="badge text-bg-danger">Skip</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="fw-semibold">{{ row.source_title or "-" }}</div>
+              <div class="text-muted small">{{ row.source_modelnumber or "" }}</div>
+            </td>
+            <td>
+              {% if row.idProductInfo %}
+                <div class="fw-semibold">{{ row.matched_title }}</div>
+                <div class="text-muted small">
+                  {{ row.matched_modelnumber or "" }}
+                  {% if row.matched_asin_us %} - US {{ row.matched_asin_us }}{% endif %}
+                </div>
+              {% else %}
+                <span class="text-muted">No match</span>
+              {% endif %}
+            </td>
+            <td>{{ row.sku or "" }}</td>
+            <td>{{ row.asin or "" }}</td>
+            <td>
+              {{ row["items"] if row["items"] is not none else "" }}
+              {% if row["raw_items"] and row["raw_items"]|string != row["items"]|string %}
+                <div class="text-muted small">{{ row["raw_items"] }}</div>
+              {% endif %}
+            </td>
+            <td>
+              {{ row["pallets"] if row["pallets"] is not none else "" }}
+              {% if row["raw_pallets"] and row["raw_pallets"]|string != row["pallets"]|string %}
+                <div class="text-muted small">{{ row["raw_pallets"] }}</div>
+              {% endif %}
+            </td>
+            <td>
+              {{ row["cartons"] if row["cartons"] is not none else "" }}
+              {% if row["raw_cartons"] and row["raw_cartons"]|string != row["cartons"]|string %}
+                <div class="text-muted small">{{ row["raw_cartons"] }}</div>
+              {% endif %}
+            </td>
+            <td>{{ row.in_carton if row.in_carton is not none else "" }}</td>
+            <td><pre class="mb-0 small" style="white-space: pre-wrap;">{{ row.notes or "" }}</pre></td>
+            <td>
+              {% if row.warnings %}
+                <ul class="mb-0 ps-3">
+                  {% for warning in row.warnings %}
+                    <li>{{ warning }}</li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="12" class="text-center text-muted py-4">No rows found.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

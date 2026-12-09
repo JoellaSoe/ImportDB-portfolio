@@ -1,0 +1,1161 @@
+{% extends "base.html" %}
+{% macro history_navigation(history, label) %}
+<nav aria-label="{{ label }} history pages" style="display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;">
+    {% if history.previous %}<a href="{{ history.previous }}">Previous</a>{% endif %}
+    <span class="muted">Page {{ history.page }} of {{ history.pages }} · {{ history.total }} {{ label }}</span>
+    {% if history.next %}<a href="{{ history.next }}">Next</a>{% endif %}
+</nav>
+{% endmacro %}
+{% block title %}Purchase/Shipment Management{% endblock %}
+{% block viewport %}
+    <meta name="viewport" content="width=1200">
+{% endblock %}
+{% block extra_styles %}
+<style>
+    :root{
+        --bg: #fbfbfd;
+        --card: #ffffff;
+        --muted:#6b7280;
+        --text:#111827;
+        --soft:#eef2ff;
+        --brand:#3b82f6;
+        --border:#e5e7eb;
+        --ok:#16a34a;
+        --warn:#ca8a04;
+        --shadow: 0 2px 10px rgba(0,0,0,.05);
+        --radius: 14px;
+        --pad: 16px;
+        --gap: 16px;
+    }
+
+    body{ background: var(--bg); }
+
+    /* Page title */
+    .page-title{
+        margin: 0 0 18px 0;
+        font-size: 28px;
+        line-height: 1.2;
+        letter-spacing: .2px;
+    }
+
+    /* Layout */
+    .layout{
+        display:flex;
+        align-items:flex-start;
+        gap: 20px;
+    }
+    .col-left{ flex: 1; max-width: 45%; box-sizing: border-box; }
+    .col-right{ flex: 1; }
+    .right-column-sticky{
+        position: -webkit-sticky;
+        position: sticky;
+        top: 0;
+    }
+    .inner-scrollable{
+        max-height: 80vh;
+        overflow-y: auto;
+        padding-right: 6px;
+    }
+
+    /* Cards / sections */
+    .card{
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: calc(var(--pad) + 2px);
+        margin-bottom: 18px;
+    }
+    .section-header{
+        display:flex;
+        align-items:center;
+        justify-content: space-between;
+        margin: -2px 0 12px 0;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border);
+    }
+    .section-title{
+        display:flex;
+        align-items:center;
+        gap:10px;
+        font-size: 18px;
+        margin: 0;
+    }
+    .section-dot{
+        width:10px;height:10px;border-radius:50%;
+        background: var(--brand);
+        box-shadow: 0 0 0 3px rgba(59,130,246,.15);
+    }
+    .section-cta{
+        font-size: 12px;
+        color: var(--muted);
+    }
+
+    /* Field group helpers */
+    .fieldset{
+        margin: 8px 0 2px 0;
+        padding: 0;
+    }
+    .fieldset legend{
+        font-size: 14px;
+        color: var(--muted);
+        margin-bottom: 6px;
+    }
+    .row{
+        display:grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+    .row-2{
+        display:grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+    .row > p, .row-2 > p{ margin: 0; }
+
+    /* Inputs (respect existing WTForms rendering) */
+    input[type="text"], input[type="number"], input[type="date"], select{
+        padding: 8px;
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: #fff;
+    }
+    button, input[type="submit"]{
+        padding: 8px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--brand);
+        cursor:pointer;
+    }
+    .btn-primary{
+        background: var(--brand);
+        color: #fff;
+        border: 1px solid transparent;
+    }
+    .btn-danger{
+        background: #fee2e2;
+        border-color:#fecaca;
+        color:#991b1b;
+    }
+    .field-error input{
+        border-color: #dc2626;
+        box-shadow: 0 0 0 3px rgba(220,38,38,.12);
+    }
+    .inline-error{
+        display: none;
+        color: #b91c1c;
+        font-size: 12px;
+        margin-top: 4px;
+    }
+    .field-error .inline-error{
+        display: block;
+    }
+
+    /* Collapsibles list look */
+    .collapsible{
+        background: #f8fafc;
+        color: var(--text);
+        cursor: pointer;
+        padding: 10px 12px;
+        width: 100%;
+        border: 1px solid var(--border);
+        text-align: left;
+        outline: none;
+        font-size: 15px;
+        margin: 6px 0;
+        border-radius: 10px;
+        display:flex; align-items:center; justify-content:space-between;
+    }
+    .collapsible .label{
+        display:flex; align-items:center; gap:8px;
+    }
+    .collapsible .pill{
+        font-size: 12px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background:#ecfeff; color:#0e7490;
+        border:1px solid #cffafe;
+    }
+    .collapsible:hover{ background:#eef2ff; }
+    .active{ background:#e0e7ff; }
+    .content{
+        padding: 10px 12px;
+        display: none;
+        overflow: hidden;
+        background: #f9fafb;
+        border: 1px dashed var(--border);
+        border-radius: 10px;
+        margin-bottom: 10px;
+    }
+
+    /* Pills for status */
+    .status-ok{ color: var(--ok); font-weight: 700; }
+
+    /* List items (products) */
+    .chip{
+        background-color: #eef2ff;
+        margin: 6px 4px;
+        border-radius: 10px;
+        padding: 8px;
+        list-style: none;
+        border: 1px solid #e0e7ff;
+    }
+
+    /* Minor utilities */
+    .muted{ color: var(--muted); font-size: 12px; }
+    .divider{ height:1px; background: var(--border); margin: 10px 0; }
+    /* Inside a shipment collapsible */
+    .section-packingslip h3 { color: #1f2937; }      /* slate */
+    .section-received h3    { color: #166534; }      /* green-800 */
+
+    /* Lists */
+    .section-packingslip ul { background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px; }
+    .section-received  ul   { background: #ecfdf5; border: 1px solid #bbf7d0; border-radius: 10px; padding: 8px; }
+
+    /* Items (works whether you use .chip or inline <li> styles) */
+    .section-packingslip li { background: #eef2ff !important; border: 1px solid #e0e7ff !important; }
+    .section-received  li   { background: #d1fae5 !important; border: 1px solid #a7f3d0 !important; }
+
+    /* Buttons inside each section */
+    .section-received  .btn-primary { background:#16a34a; border-color:#16a34a; color:#fff; }
+    .section-received  .btn-danger  { background:#fef2f2; border-color:#fecaca; color:#991b1b; }
+    .section-packingslip .btn-primary { background:#3b82f6; border-color:#3b82f6; color:#fff; }
+
+    /* Small helper for labels inside received items */
+    .section-received .muted { color:#065f46; }
+
+</style>
+{% endblock %}
+
+{% block content %}
+<h1 class="page-title">Purchase/Shipment Management</h1>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="alert alert-{{ 'danger' if category == 'error' else category }}" role="alert">{{ message }}</div>
+{% endfor %}
+
+<div class="layout">
+    <!-- LEFT: Forms -->
+    <div class="col-left">
+        <!-- Add Purchase -->
+        <section id="add-purchase" class="card">
+            <div class="section-header">
+                <h2 class="section-title"><span class="section-dot"></span> Add Purchase</h2>
+                <a class="section-cta muted" href="#add-purchase">#</a>
+            </div>
+            <form method="POST" action="{{ url_for('add_purchase') }}">
+                {% if purchase_form %}
+                    {{ purchase_form.hidden_tag() }}
+                    <div class="row">
+                        <p>{{ purchase_form.supplier_name.label }} {{ purchase_form.supplier_name(size=20) }}</p>
+                        <p>{{ purchase_form.date_of_purchase.label }} {{ purchase_form.date_of_purchase() }}</p>
+                    </div>
+                    <div class="divider"></div>
+                    <p>{{ purchase_form.submit(class_="btn-primary") }}</p>
+                {% else %}
+                    <p class="muted">Error: Purchase form is not available.</p>
+                {% endif %}
+            </form>
+        </section>
+
+        <!-- Add Purchase Details -->
+        <section id="add-purchase-details" class="card">
+            <div class="section-header">
+                <h2 class="section-title"><span class="section-dot"></span> Add Purchase Details</h2>
+                <a class="section-cta muted" href="#add-purchase-details">#</a>
+            </div>
+
+            <form id="add_purchase_details_form" method="POST" action="{{ url_for('add_purchase_details') }}">
+                {% if purchase_details_form %}
+                    {{ purchase_details_form.hidden_tag() }}
+
+                    <fieldset class="fieldset">
+                        <legend>Link to Purchase</legend>
+                        <div class="row">
+                            <p>
+                                {{ purchase_details_form.purchase_id.label }}
+                                {{ purchase_details_form.purchase_id(id="purchase_details_purchase_id", class_="select2-large", style="width: 100%") }}
+                            </p>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="fieldset">
+                        <legend>Product</legend>
+                        <div class="row">
+                            <p class="muted">Choose product source</p>
+                            <p>
+                                {% for subfield in purchase_details_form.product_choice %}
+                                    <label style="margin-right:10px;">{{ subfield() }} {{ subfield.label.text }}</label>
+                                {% endfor %}
+                            </p>
+
+                            <div id="purchase_existing_product_fields">
+                                <p>
+                                    {{ purchase_details_form.product_id.label }}
+                                    {{ purchase_details_form.product_id(id="purchase_details_product_id", class_="select2-large", style="width:100%") }}
+                                </p>
+                            </div>
+
+                            <div id="purchase_new_product_fields" style="display: none;">
+                                <div class="row">
+                                    <p id="purchase_asin_field">
+                                        {{ purchase_details_form.asin.label }} {{ purchase_details_form.asin(id="asin", required="required") }}
+                                        <input type="hidden" name="ignore_duplicate_asin_warning" id="ignore_duplicate_asin_warning" value="0">
+                                        <span id="duplicate_asin_warning" class="inline-error"></span>
+                                        <button type="button" id="ignore_duplicate_asin_button" class="btn-secondary" style="display:none;">Ignore warning</button>
+                                    </p>
+                                    <p>{{ purchase_details_form.product_title.label }} {{ purchase_details_form.product_title(id="product_title", required="required") }}</p>
+                                </div>
+                                <div class="row-2">
+                                    <p id="modelnumber_field">
+                                        {{ purchase_details_form.modelnumber.label }} {{ purchase_details_form.modelnumber(id="modelnumber") }}
+                                        <span id="modelnumber_required_error" class="inline-error">Modelnumber is required for compliance document requests.</span>
+                                    </p>
+                                    <p>{{ purchase_details_form.image.label }} {{ purchase_details_form.image(id="image") }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="fieldset">
+                        <legend>Order Details</legend>
+                        <div class="row-2">
+                            <p>{{ purchase_details_form.quantity_ordered.label }} {{ purchase_details_form.quantity_ordered(id="quantity_ordered") }}</p>
+                            <p>{{ purchase_details_form.price_per_unit.label }} {{ purchase_details_form.price_per_unit(id="price_per_unit") }}</p>
+                        </div>
+                        <div class="row-2">
+                            <p>{{ purchase_details_form.residing_country.label }} {{ purchase_details_form.residing_country(id="residing_country") }}</p>
+                            <p>{{ purchase_details_form.currency.label }} {{ purchase_details_form.currency() }}</p>
+                        </div>
+                        <p>{{ purchase_details_form.price_includes_tax.label }} {{ purchase_details_form.price_includes_tax() }}</p>
+                    </fieldset>
+
+                    <div class="divider"></div>
+                    <p>{{ purchase_details_form.submit(class_="btn-primary") }}</p>
+                {% endif %}
+            </form>
+        </section>
+
+        <!-- Add Shipment -->
+        <section id="add-shipment" class="card">
+            <div class="section-header">
+                <h2 class="section-title"><span class="section-dot"></span> Add Shipment</h2>
+                <a class="section-cta muted" href="#add-shipment">#</a>
+            </div>
+            <form method="POST" action="{{ url_for('add_shipment') }}">
+                {% if shipment_form %}
+                    {{ shipment_form.hidden_tag() }}
+                    <div class="row-2">
+                        <p>{{ shipment_form.supplier_name.label }} {{ shipment_form.supplier_name(id="shipment_supplier_name", class="select2-large") }}</p>
+                        <p>{{ shipment_form.shipment_date.label }} {{ shipment_form.shipment_date() }}</p>
+                    </div>
+                    <div class="divider"></div>
+                    <p>{{ shipment_form.submit(class_="btn-primary") }}</p>
+                {% endif %}
+            </form>
+        </section>
+
+        <!-- Add Shipment Details -->
+        <section id="add-shipment-details" class="card">
+            <div class="section-header">
+                <h2 class="section-title"><span class="section-dot"></span> Add Shipment Details</h2>
+                <a class="section-cta muted" href="#add-shipment-details">#</a>
+            </div>
+            <form method="POST" action="{{ url_for('add_shipment_details') }}">
+                {% if shipment_details_form %}
+                    {{ shipment_details_form.hidden_tag() }}
+                    <div class="row">
+                        <p>{{ shipment_details_form.shipment_id(id="shipment_details_shipment_id", class_="select2-large", style="width:100%") }}</p>
+                        <p>{{ shipment_details_form.product_id.label }} {{ shipment_details_form.product_id(id="shipment_details_product_id", class_="select2-large", style="width:100%") }}</p>
+                        <p>{{ shipment_details_form.quantity_on_packing_slip.label }} {{ shipment_details_form.quantity_on_packing_slip(size=20) }}</p>
+                    </div>
+                    <div class="divider"></div>
+                    <p>{{ shipment_details_form.submit(class_="btn-primary") }}</p>
+                {% endif %}
+            </form>
+        </section>
+
+        <!-- Log Received Products -->
+        <section id="log-received" class="card">
+            <div class="section-header">
+                <h2 class="section-title"><span class="section-dot"></span> Log Received Products</h2>
+                <a class="section-cta muted" href="#log-received">#</a>
+            </div>
+            <form id="received_products_form" method="POST" action="{{ url_for('add_received_products') }}" enctype="multipart/form-data">
+                {% if received_products_form %}
+                    {{ received_products_form.hidden_tag() }}
+
+                    <fieldset class="fieldset">
+                        <legend>Link to Shipment</legend>
+                        <div class="row">
+                            <p>
+                                {{ received_products_form.shipment_id.label }}
+                                {{ received_products_form.shipment_id(id="received_shipment_id", class_="select2-large", style="width:100%") }}
+                            </p>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="fieldset">
+                        <legend>Choose Product</legend>
+                        <div class="row">
+                            <p>{{ received_products_form.received_product_choice.label }} {{ received_products_form.received_product_choice(class_="received-product-choice") }}</p>
+
+                            <div id="received_shipment_product_field">
+                                <p>
+                                    {{ received_products_form.shipment_detail_id.label }}
+                                    <select id="received_shipment_detail_id" name="shipment_detail_id" style="width: 100%" class="select2-large" aria-label="Select shipment detail">
+                                        <option value="">Select shipment detail</option>
+                                    </select>
+                                </p>
+                            </div>
+
+                            <div id="received_other_product_field" style="display: none;">
+                                <p>{{ received_products_form.product_id.label }} {{ received_products_form.product_id(id="received_product_id") }}</p>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="fieldset">
+                        <legend>Receipt</legend>
+                        <div class="row-2">
+                            <p>{{ received_products_form.quantity_received.label }} {{ received_products_form.quantity_received(id="received_quantity_received") }}</p>
+                            <p>{{ received_products_form.photo.label }} {{ received_products_form.photo() }}</p>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="fieldset" id="product_image_field" style="display: none;">
+                        <legend>Product Image</legend>
+                        <div class="row">
+                            <p>
+                                <img id="product_image"
+                                    src=""
+                                    alt="Product image"
+                                    style="max-width: 100%; max-height: 220px; border-radius: 10px; border: 1px solid var(--border); object-fit: contain;">
+                            </p>
+                        </div>
+                    </fieldset>
+
+
+                    <fieldset class="fieldset" id="update_product_fields" style="display: none;">
+                        <legend>Update Product Information</legend>
+                        <!-- Preset button -->
+                        <div style="margin: 6px 0 12px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                            <button type="button" id="btn-normal-funko" class="btn-primary">
+                                Normal Funko
+                            </button>
+                            <span class="muted">Sets Length 16, Width 11.5, Height 9</span>
+                        </div>
+
+                        <div class="row-2">
+                            <p>{{ received_products_form.manufacturer.label }} {{ received_products_form.manufacturer(id="manufacturer") }}</p>
+                            <p>{{ received_products_form.barcode.label }} {{ received_products_form.barcode(id="barcode") }}</p>
+                        </div>
+
+                        <div class="row-2">
+                            <p>{{ received_products_form.country.label }} {{ received_products_form.country(class="select2-country", id="country") }}</p>
+                            <p>{{ received_products_form.model_number.label }} {{ received_products_form.model_number(id="modelnumber") }}</p>
+                        </div>
+
+                        <div class="row-2">
+                            <p>{{ received_products_form.hs_code.label }} {{ received_products_form.hs_code(id="hscode") }}</p>
+                            <p>{{ received_products_form.amount_carton.label }} {{ received_products_form.amount_carton(id="amountcarton") }}</p>
+                        </div>
+
+                        <div class="row-2">
+                            <p>{{ received_products_form.length.label }} {{ received_products_form.length(id="length") }}</p>
+                            <p>{{ received_products_form.width.label }} {{ received_products_form.width(id="width") }}</p>
+                        </div>
+
+                        <div class="row-2">
+                            <p>{{ received_products_form.height.label }} {{ received_products_form.height(id="height") }}</p>
+                            <p>{{ received_products_form.weight.label }} {{ received_products_form.weight(id="weight") }}</p>
+                        </div>
+
+                        <div class="row-2">
+                            <p>{{ received_products_form.carton.label }} {{ received_products_form.carton(class="select2-carton", id="carton") }}</p>
+                            <p>{{ received_products_form.usa_carton.label }} {{ received_products_form.usa_carton(id="usa_carton") }}</p>
+                        </div>
+
+                        <div class="row-2">
+                            <p>{{ received_products_form.weight_carton.label }} {{ received_products_form.weight_carton(id="weightcarton") }}</p>
+                            <p class="needsbattery-wrapper">{{ received_products_form.needs_battery.label }} {{ received_products_form.needs_battery(id="needsbattery") }}</p>
+                        </div>
+
+                        <div id="battery_fields" style="display: block;">
+                            <div class="row-2 needsbattery-wrapper">
+                                <p>{{ received_products_form.kind_of_battery.label }} {{ received_products_form.kind_of_battery(id="kindofbattery") }}</p>
+                                <p>{{ received_products_form.battery_amount.label }} {{ received_products_form.battery_amount(id="batteryamount") }}</p>
+                            </div>
+                            <p class="needsbattery-wrapper">{{ received_products_form.batteries_included.label }} {{ received_products_form.batteries_included(id="batteriesincluded") }}</p>
+                        </div>
+
+                        <p class="needsbattery-wrapper">{{ received_products_form.product_notes.label }} {{ received_products_form.product_notes(id="productnotes") }}</p>
+                        <p class="needsbattery-wrapper">{{ received_products_form.fba_notes.label }} {{ received_products_form.fba_notes(id="fba_notes") }}</p>
+                    </fieldset>
+
+                    <div class="divider"></div>
+                    <p>{{ received_products_form.submit(class_="btn-primary") }}</p>
+                {% endif %}
+            </form>
+        </section>
+    </div>
+
+    <!-- RIGHT: Purchases & Shipments -->
+    <div class="col-right right-column-sticky">
+        <section class="card">
+            <div class="section-header">
+                <h2 class="section-title"><span class="section-dot"></span> Purchases and Shipments</h2>
+                <span class="section-cta muted">sticky overview</span>
+            </div>
+            <div class="inner-scrollable">
+
+                <div style="display:flex; gap: 18px;">
+                    <!-- Purchases -->
+                    <div style="flex:1;">
+                        <h3 class="muted" style="margin:0 0 8px 0;">Purchase Management</h3>
+
+                        <!-- Search -->
+                        <div class="card" style="padding:10px; margin-bottom:12px;">
+                            <form method="GET" action="{{ url_for('purchase_management') }}" class="row-2">
+                                <p>
+                                    <input type="text" name="search_query" placeholder="Search by Order Number, Supplier, ASIN, etc."
+                                           value="{{ request.args.get('search_query', '') }}">
+                                </p>
+                                <p style="display:flex; gap:8px;">
+                                    <button type="submit" class="btn-primary">Search</button>
+                                    {% if request.args.get('search_query') %}
+                                        <a href="{{ url_for('purchase_management') }}">Clear</a>
+                                    {% endif %}
+                                </p>
+                            </form>
+                        </div>
+
+                        <!-- Hide Completed -->
+                        <div style="margin-bottom: 10px;">
+                            <form method="GET" action="{{ url_for('purchase_management') }}">
+                                <label style="display:flex; align-items:center; gap:8px;">
+                                    <input type="checkbox" name="hide_completed" value="true" {% if hide_completed %}checked{% endif %} onchange="this.form.submit()">
+                                    Hide Completed Orders
+                                </label>
+                            </form>
+                        </div>
+
+                        <!-- List -->
+                        <div id="purchase-list">
+                            {{ history_navigation(purchase_history, 'purchases') }}
+                            {% for purchase in purchases %}
+                                <button class="collapsible" aria-expanded="false">
+                                    <span class="label">
+                                        <strong>{{ purchase.purchase_order_number }}</strong>
+                                        <span class="muted">· {{ purchase.date_of_purchase }}</span>
+                                    </span>
+                                    {% if purchase.completed %}
+                                        <span class="pill">Completed</span>
+                                    {% else %}
+                                        <span class="pill" style="background:#fef9c3; border-color:#fde68a; color:#854d0e;">Open</span>
+                                    {% endif %}
+                                </button>
+
+                                <div class="content" role="region" aria-label="Purchase details">
+                                    {% if not purchase.completed %}
+                                        <form method="POST" action="{{ url_for('complete_purchase', purchase_id=purchase.purchase_id) }}">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn-primary" onclick="return confirm('Mark this entire purchase as complete?');">
+                                                Complete Order
+                                            </button>
+                                        </form>
+                                    {% else %}
+                                        <span class="status-ok">Order Completed</span>
+                                    {% endif %}
+
+                                    <h4 style="margin:10px 0 6px 0;">Ordered Products</h4>
+                                    <ul style="padding-left:0; margin:0;">
+                                        {% for detail in purchase.details %}
+                                            <li class="chip">
+                                                <div><strong>{{ detail.asin }}</strong> — {{ detail.product_title }} - {{ detail.model_number }}</div>
+                                                <div class="muted">Location: {{ detail.location }}</div>
+                                                <div class="muted" style="margin:4px 0;">
+                                                    {{ detail.currency }} {% if detail.price_includes_tax %}(Includes Tax){% else %}(Excludes Tax){% endif %}
+                                                </div>
+
+                                                <form action="{{ url_for('edit_item') }}" method="post" style="margin-top: 8px; display:grid; grid-template-columns: 1fr 1fr auto auto; gap:8px; align-items:end;">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <input type="hidden" name="entity_type" value="purchase_detail">
+                                                    <input type="hidden" name="item_id" value="{{ detail.purchase_detail_id }}">
+                                                    <input type="hidden" name="product_id" value="{{ detail.product_id }}">
+
+                                                    <p>
+                                                        <label>Update Quantity:</label>
+                                                        <input type="number" name="quantity_ordered" value="{{ detail.quantity_ordered }}" required>
+                                                    </p>
+                                                    <p>
+                                                        <label>Update Price:</label>
+                                                        <input type="number" step="0.01" name="price_per_unit" value="{{ detail.price_per_unit if detail.price_per_unit is not none else '' }}" required>
+                                                    </p>
+                                                    <button type="submit" name="action" value="update" class="btn-primary">Update</button>
+                                                    <button type="submit" name="action" value="delete" class="btn-danger" onclick="return confirm('Are you sure you want to delete this item?');">Delete</button>
+                                                </form>
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                            {% endfor %}
+                            {{ history_navigation(purchase_history, 'purchases') }}
+                        </div>
+                    </div>
+
+                    <!-- Shipments -->
+                    <div style="flex:1;">
+                        <h3 class="muted" style="margin:0 0 8px 0;">Shipment Management</h3>
+
+                        <!-- Search -->
+                        <div class="card" style="padding:10px; margin-bottom:12px;">
+                            <form method="GET" action="{{ url_for('purchase_management') }}" class="row-2">
+                                <p><input type="text" name="shipment_search" placeholder="Search by Supplier Name, Packing Slip, etc." value="{{ request.args.get('shipment_search', '') }}"></p>
+                                <p style="display:flex; gap:8px;">
+                                    <button type="submit" class="btn-primary">Search</button>
+                                    {% if request.args.get('shipment_search') %}
+                                        <a href="{{ url_for('purchase_management') }}">Clear</a>
+                                    {% endif %}
+                                </p>
+                            </form>
+                        </div>
+
+                        <!-- List -->
+                        <div id="shipment-list">
+                            {{ history_navigation(shipment_history, 'shipments') }}
+                            {% for shipment in shipments %}
+                                <button class="collapsible" aria-expanded="false">
+                                    <span class="label"><strong>{{ shipment.packing_slip_number }}</strong></span>
+                                    <span class="pill">Shipment</span>
+                                </button>
+
+                                <div class="content" style="padding: 8px;">
+
+                                    <div class="section-packingslip">
+                                        <h3>Products on Packing Slip</h3>
+                                        <ul>
+                                            {% for item in shipment.products %}
+                                            <li style="background-color: #e0e5f3; margin: 4px; border-radius: 5px; padding: 6px;">
+                                                {{ item.asin }} ({{ item.product_title }}) - {{ item.quantity_on_packing_slip }} units
+                                                <form action="{{ url_for('edit_item') }}" method="post" style="margin-top: 8px;">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <input type="hidden" name="entity_type" value="shipment_detail">
+                                                    <input type="hidden" name="item_id" value="{{ item.shipment_detail_id }}">
+                                                    <input type="hidden" name="product_id" value="{{ item.product_id }}">
+                                                    <label>Quantity on Packing Slip:</label>
+                                                    <input type="number" name="quantity_on_packing_slip" value="{{ item.quantity_on_packing_slip }}" required>
+                                                    <button type="submit" name="action" value="update" class="btn-primary">Update</button>
+                                                    <button type="submit" name="action" value="delete" class="btn-danger" onclick="return confirm('Are you sure you want to remove this item?');">Delete</button>
+                                                </form>
+                                            </li>
+                                            {% endfor %}
+                                        </ul>
+                                    </div>
+
+                                    <div class="section-received" style="margin-top:12px;">
+                                        <h3>Received Products</h3>
+                                        <ul>
+                                            {% for received in shipment.received %}
+                                            <li style="background-color: #e0e5f3; margin: 4px; border-radius: 5px; padding: 6px;">
+                                                {{ received.asin }} ({{ received.product_title }}) - {{ received.quantity_received }} units
+                                                <form action="{{ url_for('edit_item') }}" method="post" style="margin-top: 8px;">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <input type="hidden" name="entity_type" value="received_product">
+                                                    <input type="hidden" name="item_id" value="{{ received.received_product_id }}">
+                                                    <input type="hidden" name="product_id" value="{{ received.product_id }}">
+                                                    <label>Quantity Received:</label>
+                                                    <input type="number" name="quantity_received" value="{{ received.quantity_received }}" required>
+                                                    <button type="submit" name="action" value="update" class="btn-primary">Update</button>
+                                                    <button type="submit" name="action" value="delete" class="btn-danger" onclick="return confirm('Are you sure you want to delete this item?');">Delete</button>
+                                                </form>
+                                            </li>
+                                            {% endfor %}
+                                        </ul>
+                                    </div>
+
+                                </div>
+
+                            {% endfor %}
+                            {{ history_navigation(shipment_history, 'shipments') }}
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+<!-- =============================
+     JavaScript
+============================== -->
+{% block extra_scripts %}
+<script>
+$(document).ready(function() {
+    const complianceRequiredPurchaseSuppliers = {{ compliance_required_purchase_suppliers|default({})|tojson }};
+    const $purchaseDetailsForm = $('#add_purchase_details_form');
+    const $purchaseDetailsPurchase = $('#purchase_details_purchase_id');
+    const $modelnumber = $('#modelnumber');
+    const $modelnumberField = $('#modelnumber_field');
+    const $modelnumberError = $('#modelnumber_required_error');
+    const $purchaseAsin = $('#asin');
+    const $purchaseAsinField = $('#purchase_asin_field');
+    const $duplicateAsinWarning = $('#duplicate_asin_warning');
+    const $duplicateAsinIgnore = $('#ignore_duplicate_asin_warning');
+    const $duplicateAsinIgnoreButton = $('#ignore_duplicate_asin_button');
+    let duplicateAsinFound = false;
+    let duplicateAsinRequestTimer = null;
+
+    function selectedPurchaseRequiresCompliance() {
+        const purchaseId = String($purchaseDetailsPurchase.val() || '');
+        return Object.prototype.hasOwnProperty.call(complianceRequiredPurchaseSuppliers, purchaseId);
+    }
+
+    function isNewPurchaseProduct() {
+        return $('input[name="product_choice"]:checked').val() === 'new';
+    }
+
+    function clearModelnumberError() {
+        $modelnumberField.removeClass('field-error');
+        $modelnumber.removeAttr('aria-invalid');
+        $modelnumberError.text('Modelnumber is required for compliance document requests.');
+    }
+
+    function showModelnumberError() {
+        const purchaseId = String($purchaseDetailsPurchase.val() || '');
+        const supplierName = complianceRequiredPurchaseSuppliers[purchaseId] || 'this supplier';
+        $modelnumberError.text(`Modelnumber is required for compliance document requests to ${supplierName}.`);
+        $modelnumberField.addClass('field-error');
+        $modelnumber.attr('aria-invalid', 'true');
+        $modelnumber.trigger('focus');
+    }
+
+    function validateComplianceModelnumber() {
+        if (!isNewPurchaseProduct() || !selectedPurchaseRequiresCompliance() || $modelnumber.val().trim()) {
+            clearModelnumberError();
+            return true;
+        }
+        showModelnumberError();
+        return false;
+    }
+
+    function resetDuplicateAsinWarning() {
+        duplicateAsinFound = false;
+        $purchaseAsinField.removeClass('field-error');
+        $purchaseAsin.removeAttr('aria-invalid');
+        $duplicateAsinWarning.text('');
+        $duplicateAsinIgnore.val('0');
+        $duplicateAsinIgnoreButton.hide();
+    }
+
+    function showDuplicateAsinWarning(product) {
+        duplicateAsinFound = true;
+        const productId = product.idProductInfo || '';
+        const asin = product.ASIN || product.ASIN_US || '';
+        const title = product.ProductTitle || productId || 'existing product';
+        const modelnumber = product.Modelnumber ? ` - ${product.Modelnumber}` : '';
+        $purchaseAsinField.addClass('field-error');
+        $purchaseAsin.attr('aria-invalid', 'true');
+        $duplicateAsinWarning.text(`ASIN already exists: ${asin} - ${title}${modelnumber}. Use Existing Product or ignore this warning.`);
+        $duplicateAsinIgnoreButton.show();
+    }
+
+    function checkDuplicatePurchaseAsin() {
+        if (!isNewPurchaseProduct()) {
+            resetDuplicateAsinWarning();
+            return;
+        }
+
+        const asin = $purchaseAsin.val().trim();
+        $duplicateAsinIgnore.val('0');
+        if (!asin) {
+            resetDuplicateAsinWarning();
+            return;
+        }
+        const requestedAsin = asin;
+
+        $.ajax({
+            url: "{{ url_for('api_product_asin_exists') }}",
+            method: "GET",
+            data: { asin },
+            success: function(data) {
+                if ($purchaseAsin.val().trim() !== requestedAsin) {
+                    return;
+                }
+                if (data && data.exists) {
+                    showDuplicateAsinWarning(data.product || {});
+                } else {
+                    resetDuplicateAsinWarning();
+                }
+            },
+            error: function() {
+                resetDuplicateAsinWarning();
+            }
+        });
+    }
+
+    function scheduleDuplicatePurchaseAsinCheck() {
+        resetDuplicateAsinWarning();
+        window.clearTimeout(duplicateAsinRequestTimer);
+        duplicateAsinRequestTimer = window.setTimeout(checkDuplicatePurchaseAsin, 250);
+    }
+
+    $purchaseDetailsForm.on('submit', function(event) {
+        if (!validateComplianceModelnumber()) {
+            event.preventDefault();
+            return false;
+        }
+        if (isNewPurchaseProduct() && duplicateAsinFound && $duplicateAsinIgnore.val() !== '1') {
+            event.preventDefault();
+            $purchaseAsin.trigger('focus');
+            return false;
+        }
+    });
+    $modelnumber.on('input', validateComplianceModelnumber);
+    $purchaseDetailsPurchase.on('change', validateComplianceModelnumber);
+    $('input[name="product_choice"]').on('change', validateComplianceModelnumber);
+    $purchaseAsin.on('input', scheduleDuplicatePurchaseAsinCheck);
+    $purchaseAsin.on('blur', checkDuplicatePurchaseAsin);
+    $duplicateAsinIgnoreButton.on('click', function() {
+        $duplicateAsinIgnore.val('1');
+        duplicateAsinFound = false;
+        $purchaseAsinField.removeClass('field-error');
+        $purchaseAsin.removeAttr('aria-invalid');
+        $duplicateAsinWarning.text('Duplicate ASIN warning ignored for this submission.');
+        $duplicateAsinIgnoreButton.hide();
+    });
+
+    // -------- keep your existing logic unchanged --------
+
+    function updateProductInfo(product_id) {
+        if (!product_id) {
+            $('#productnotes').val('');
+            $('#fba_notes').val('');
+            $('#kindofbattery').val('');
+            $('#batteryamount').val('');
+            $('#needsbattery').prop('checked', false);
+            $('#batteriesincluded').prop('checked', false);
+            $('#battery_fields').hide();
+            return;
+        }
+        $.ajax({
+            url: "/get_product_info",
+            method: "GET",
+            data: { product_id: product_id },
+            success: function(data) {
+                if (data.error) { alert(data.error); return; }
+
+                if (data.image_url) {
+                    $('#product_image').attr('src', data.image_url);
+                    $('#product_image_field').show();
+                } else {
+                    $('#product_image_field').hide();
+                    $('#product_image').attr('src', '');
+                }
+
+                // Populate all note fields
+                $('#productnotes').val(data.product_notes || '');
+                $('#fba_notes').val(data.fba_notes || '');
+
+                // Battery-related values
+                $('#kindofbattery').val(data.kind_of_battery || '');
+                $('#batteryamount').val(data.battery_amount || '');
+
+                // Checkboxes
+                const needs = !!(data.needs_battery && data.needs_battery != 0);
+                const included = !!(data.batteries_included && data.batteries_included != 0);
+                $('#needsbattery').prop('checked', needs);
+                $('#batteriesincluded').prop('checked', included);
+
+                // Show battery fields if either condition is true
+                if (needs || included) {
+                    $('#update_product_fields').show();
+                    $('#battery_fields').show();
+                } else {
+                    $('#battery_fields').hide();
+                }
+            },
+            error: function() { alert('Failed to fetch product information.'); }
+        });
+    }
+
+
+    $('#received_product_id').on('change', function() {
+        var selectedId = $(this).val();
+        updateProductInfo(selectedId);
+    });
+
+    $('#received_shipment_detail_id').on('change', function() {
+        var selectedId = $(this).find('option:selected').data('product-id');
+        updateProductInfo(selectedId);
+    });
+
+    // Product Choice (Existing vs. New)
+    $('input[name="product_choice"]').on('change', function() {
+        const selectedValue = $('input[name="product_choice"]:checked').val();
+        if (selectedValue === 'existing') {
+            $('#purchase_existing_product_fields').show();
+            $('#purchase_new_product_fields').hide();
+            $('#asin, #product_title').removeAttr('required');
+            resetDuplicateAsinWarning();
+        } else {
+            $('#purchase_existing_product_fields').hide();
+            $('#purchase_new_product_fields').show();
+            $('#asin, #product_title').attr('required', 'required');
+            checkDuplicatePurchaseAsin();
+        }
+    });
+    $('input[name="product_choice"]:checked').trigger('change');
+
+    // Replace commas with dots in numeric fields
+    const floatSelector = "#price_per_unit, input[name='price_per_unit'], #length, #width, #height, #weight, #weightcarton";
+    $(floatSelector).on('input', function() {
+        $(this).val($(this).val().replace(/,/g, '.'));
+    });
+    $('form').on('submit', function() {
+        $(floatSelector).each(function() {
+            $(this).val($(this).val().replace(/,/g, '.'));
+        });
+    });
+
+    // Received Product Choice
+    $('input[name="received_product_choice"]').on('change', function() {
+        const selectedValue = $('input[name="received_product_choice"]:checked').val();
+        if (selectedValue === 'shipment_details') {
+            $('#received_shipment_product_field').show();
+            $('#received_other_product_field').hide();
+            const product_id = $('#received_shipment_detail_id').val();
+            handleProductFields(product_id);
+        } else if (selectedValue === 'other') {
+            $('#received_shipment_product_field').hide();
+            $('#received_other_product_field').show();
+            const product_id = $('#received_product_id').val();
+            handleProductFields(product_id);
+        }
+    });
+
+    function checkMissingFields(form) {
+        const productId = $(form).find('input[name="product_id"]').val() || '';
+        if (!productId.trim()) {
+            alert('Please select a product before submitting.');
+            return false;
+        }
+        return true;
+    }
+    $('form[class*="update-"]').on('submit', function(event) {
+        if (!checkMissingFields(this)) {
+            event.preventDefault();
+        }
+    });
+
+    function handleProductFields(product_id) {
+        if (!product_id) {
+            $('#update_product_fields').hide();
+            return;
+        }
+        $.ajax({
+            url: "/get_missing_fields",
+            method: 'GET',
+            data: { product_id: product_id },
+            success: function(data) {
+                $('#update_product_fields').show();
+
+                // Hide all rows then selectively show
+                $('#update_product_fields p').hide();
+
+                // Always allow editing notes
+                $('#productnotes').closest('p').show();
+                $('#fba_notes').closest('p').show();
+
+                // Show any missing fields (except battery trio; controlled by checkboxes)
+                if (data.missing_fields && data.missing_fields.length > 0) {
+                    data.missing_fields.forEach(function(field) {
+                        const f = field.toLowerCase();
+                        if (!['kindofbattery','batteryamount','batteriesincluded'].includes(f)) {
+                            $('#' + f).closest('p').show();
+                        }
+                    });
+                }
+
+                // If either "needs battery" or "batteries included" is checked, show battery section
+                const needs = $('#needsbattery').is(':checked');
+                const included = $('#batteriesincluded').is(':checked');
+                if (needs || included) {
+                    $('#battery_fields').show();
+                    // Always show the three battery inputs when visible
+                    $('#kindofbattery').closest('p').show();
+                    $('#batteryamount').closest('p').show();
+                    $('#batteriesincluded').closest('p').show();
+                } else {
+                    $('#battery_fields').hide();
+                }
+            },
+            error: function() { alert('Failed to check for missing product fields.'); }
+        });
+    }
+
+
+    function loadShipmentDetails(shipment_id) {
+        if (!shipment_id) {
+            $('#received_shipment_detail_id').empty().append('<option value="">Select shipment detail</option>').trigger('change');
+            handleProductFields(null);
+            return;
+        }
+        $.ajax({
+            url: "{{ url_for('get_shipment_details') }}",
+            method: 'GET',
+            data: { shipment_id: shipment_id },
+            success: function(data) {
+                if (data.shipment_details) {
+                    const dropdown = $('#received_shipment_detail_id');
+                    dropdown.empty();
+                    dropdown.append('<option value="">Select shipment detail</option>');
+                    data.shipment_details.forEach(function(detail) {
+                        dropdown.append(`
+                            <option value="${detail.shipment_detail_id}" data-product-id="${detail.idProductInfo}">
+                                ${detail.ASIN} - ${detail.ProductTitle}
+                            </option>
+                        `);
+                    });
+                    dropdown.select2({
+                        placeholder: "Select or type ASIN or Product Title",
+                        allowClear: true
+                    });
+                    dropdown.trigger('change');
+                } else {
+                    alert('No shipment details found for this shipment.');
+                }
+            },
+            error: function() {
+                alert('Failed to fetch shipment details. Please try again.');
+            }
+        });
+    }
+    $('#received_shipment_id').on('change', function() {
+        loadShipmentDetails($(this).val());
+    });
+    $('#received_shipment_detail_id').on('change', function() {
+        const product_id = $(this).find('option:selected').data('product-id');
+        handleProductFields(product_id);
+    });
+    $('#received_product_id').on('change', function() {
+        handleProductFields($(this).val());
+    });
+
+    // Save/restore scroll
+    $('form').on('submit', function() {
+        sessionStorage.setItem('scrollPosition', $(window).scrollTop());
+    });
+    const scrollPosition = sessionStorage.getItem('scrollPosition');
+    if (scrollPosition !== null) {
+        $(window).scrollTop(scrollPosition);
+        sessionStorage.removeItem('scrollPosition');
+    }
+
+    // Scroll to anchored section
+    const urlParams = new URLSearchParams(window.location.search);
+    const section = urlParams.get('section');
+    if (section) {
+        const target = $('#' + section);
+        if (target.length) {
+            $('html, body').animate({ scrollTop: target.offset().top }, 500);
+        }
+    }
+
+    // Validate Received Products submit
+    $('#received_products_form').on('submit', function(event) {
+        const shipment_id = $('#received_shipment_id').val();
+        const product_choice = $('input[name="received_product_choice"]:checked').val();
+        let valid = true;
+        if (!shipment_id) {
+            alert('Please select a shipment.');
+            valid = false;
+        }
+        if (product_choice === 'shipment_details') {
+            if (!$('#received_shipment_detail_id').val()) {
+                alert('Please select a shipment detail.');
+                valid = false;
+            }
+        } else {
+            if (!$('#received_product_id').val()) {
+                alert('Please select a product.');
+                valid = false;
+            }
+        }
+        if (!valid) {
+            event.preventDefault();
+        }
+    });
+
+    // Batteries Included toggles battery fields too
+    $('#batteriesincluded').on('change', function() {
+        if ($(this).is(':checked')) {
+            $('#update_product_fields').show();
+            $('#needsbattery').prop('checked', true); // ensure battery fields remain visible
+            $('#battery_fields').stop(true, true).slideDown();
+            $('#kindofbattery').closest('p').show();
+            $('#batteryamount').closest('p').show();
+            $(this).closest('p').show();
+        } else {
+            if (!$('#needsbattery').is(':checked')) {
+                $('#battery_fields').stop(true, true).slideUp(function() {
+                    $('#kindofbattery').val(null).trigger('change');
+                    $('#batteryamount').val('');
+                });
+            }
+        }
+    }).trigger('change');
+
+    // Preset: Normal Funko (L/W/H)
+    $('#btn-normal-funko').on('click', function(e) {
+        e.preventDefault();
+
+        // make sure the block is visible
+        $('#update_product_fields').show();
+
+        // set values (trigger input so your comma->dot logic stays consistent)
+        $('#length').val('16').trigger('input');
+        $('#width').val('11.5').trigger('input');
+        $('#height').val('9').trigger('input');
+    });
+
+
+    // Select2
+    $('#purchase_details_product_id, #received_product_id, #shipment_details_product_id').select2({
+        placeholder: "Select or type ASIN or Product Title",
+        allowClear: true
+    });
+    $('#received_shipment_id, #purchase_details_purchase_id, #shipment_details_shipment_id').select2({
+        placeholder: "Select a shipment",
+        allowClear: true
+    });
+    $('#received_shipment_detail_id').select2({
+        placeholder: "Select a product",
+        allowClear: true
+    });
+    $('.select2-country').select2({ placeholder: "Select a country", allowClear: true });
+    $('.select2-carton').select2({ placeholder: ' ', allowClear: true, width: '200px' });
+
+    // Collapsibles accessibility + animation
+    $('.collapsible').on('click', function() {
+        $(this).toggleClass('active');
+        const expanded = $(this).attr('aria-expanded') === 'true';
+        $(this).attr('aria-expanded', (!expanded).toString());
+        const content = $(this).next();
+        if (content.css('display') === "block") {
+            content.slideUp();
+        } else {
+            content.slideDown();
+        }
+    });
+
+    // If shipment preselected, load details
+    const initialShipmentId = $('#received_shipment_id').val();
+    if (initialShipmentId) loadShipmentDetails(initialShipmentId);
+});
+</script>
+{% endblock %}

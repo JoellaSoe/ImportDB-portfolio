@@ -4,3 +4,7 @@ __pycache__/
 .env
 .env.*
 *.pdf
+*.log
+current_app/instance/
+current_app/static/uploads/
+output/

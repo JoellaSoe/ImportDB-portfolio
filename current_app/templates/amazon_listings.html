@@ -1,0 +1,1658 @@
+{% extends "base.html" %}
+{% block title %}Amazon Listings{% endblock %}
+
+{% block content %}
+<div class="page-width">
+    <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
+        <a href="{{ url_for('amazon.amazon_gpsr') }}" class="btn btn-outline-secondary btn-sm">
+            Listing issues
+        </a>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center; margin-bottom:16px;">
+        <input
+            type="text"
+            id="query"
+            placeholder="Search by ASIN, EAN, UPC or title..."
+            class="search-input"
+            style="flex:1;"
+        >
+
+        <select id="marketplace_id" class="search-input" style="max-width:220px;">
+            <option value="A1PA6795UKMFR9" data-region="EU" data-currency="EUR" selected>DE</option>
+            <option value="A13V1IB3VIYZZH" data-region="EU" data-currency="EUR">FR</option>
+            <option value="APJ6JRA9NG5V4" data-region="EU" data-currency="EUR">IT</option>
+            <option value="A1RKKUPIHCS9HS" data-region="EU" data-currency="EUR">ES</option>
+            <option value="A1F83G8C2ARO7P" data-region="EU" data-currency="GBP">UK</option>
+            <option value="A1805IZSGTT6HS" data-region="EU" data-currency="EUR">NL</option>
+            <option value="AMEN7PMS3EDWL" data-region="EU" data-currency="EUR">BE</option>
+            <option value="A28R8C7NBKEWEA" data-region="EU" data-currency="EUR">IE</option>
+            <option value="A1C3SOZRARQ6R3" data-region="EU" data-currency="PLN">PL</option>
+            <option value="A2NODRKZP88ZB9" data-region="EU" data-currency="SEK">SE</option>
+
+            <option value="ATVPDKIKX0DER" data-region="NA" data-currency="USD">US</option>
+        </select>
+
+        <button type="button" id="search-btn">Search</button>
+    </div>
+
+    <input type="hidden" id="csrf_token" value="{{ csrf_token() }}">
+
+    <div id="search-status" style="margin-bottom:12px;"></div>
+    <div id="results"></div>
+</div>
+
+<hr style="margin:24px 0;">
+
+<div style="border:1px solid #ddd; border-radius:8px; padding:16px; margin-top:24px;">
+    <h3 style="margin-top:0;">Create new catalog product</h3>
+
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;">
+        <input type="text" id="source-us-asin" class="search-input" placeholder="US source ASIN" maxlength="10">
+        <button type="button" id="load-us-product-btn">Load US Product</button>
+        <button type="button" id="localize-content-btn" disabled>Generate Target Content</button>
+    </div>
+    <div id="source-product-summary" style="margin-bottom:14px;"></div>
+    <div id="localization-status" style="margin-bottom:14px;"></div>
+
+    <div style="display:grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap:12px;">
+        <input type="text" id="new-item-name" class="search-input" placeholder="Item name *">
+        <input type="text" id="new-brand" class="search-input" placeholder="Brand *">
+        <input type="text" id="new-manufacturer" class="search-input" placeholder="Manufacturer">
+
+        <input type="text" id="new-external-id" class="search-input" placeholder="EAN / UPC / GTIN *">
+        <select id="new-external-id-type" class="search-input">
+            <option value="ean" selected>EAN</option>
+            <option value="upc">UPC</option>
+            <option value="gtin">GTIN</option>
+        </select>
+        <label>Price (<span id="target-currency">EUR</span>) *
+            <input type="number" step="0.01" id="new-price" class="search-input">
+        </label>
+    </div>
+
+    <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:16px;">
+        <h4 style="margin:0 0 12px;">Product facts</h4>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(160px,1fr));gap:12px;">
+            <label>Country of origin
+                <input type="text" id="fact-country-origin" class="search-input product-fact" maxlength="2" placeholder="ISO code">
+            </label>
+            <label>Package length (cm)
+                <input type="number" step="0.01" id="fact-package-length" class="search-input product-fact">
+            </label>
+            <label>Package width (cm)
+                <input type="number" step="0.01" id="fact-package-width" class="search-input product-fact">
+            </label>
+            <label>Package height (cm)
+                <input type="number" step="0.01" id="fact-package-height" class="search-input product-fact">
+            </label>
+            <label>Package weight (g)
+                <input type="number" step="0.01" id="fact-package-weight" class="search-input product-fact">
+            </label>
+            <label>Minimum age (months)
+                <input type="number" step="1" id="fact-minimum-age" class="search-input product-fact">
+            </label>
+            <label>Maximum age (months)
+                <input type="number" step="1" id="fact-maximum-age" class="search-input product-fact">
+            </label>
+            <label>Product language
+                <select id="fact-language" class="search-input product-fact">
+                    <option value="">Select...</option>
+                    <option value="english">English</option>
+                    <option value="multiple_languages">Multiple languages</option>
+                    <option value="none">No language</option>
+                </select>
+            </label>
+            <label>Material
+                <input type="text" id="fact-material" class="search-input product-fact">
+            </label>
+            <label>Model number
+                <input type="text" id="fact-model-number" class="search-input product-fact">
+            </label>
+            <label>Part number
+                <input type="text" id="fact-part-number" class="search-input product-fact">
+            </label>
+            <label>Unit count
+                <input type="number" step="1" id="fact-unit-count" class="search-input product-fact">
+            </label>
+            <label style="grid-column:span 2;">Included components
+                <input type="text" id="fact-included-components" class="search-input product-fact">
+            </label>
+            <label style="grid-column:span 2;">Warranty
+                <input type="text" id="fact-warranty" class="search-input product-fact">
+            </label>
+        </div>
+        <div style="display:flex;gap:20px;align-items:center;margin-top:12px;flex-wrap:wrap;">
+            <label><input type="checkbox" id="fact-use-package-as-item" class="product-fact"> Use package dimensions as item dimensions</label>
+            <label><input type="checkbox" id="fact-no-warning" class="product-fact"> No warning applicable</label>
+            <label><input type="checkbox" id="fact-no-assembly" class="product-fact"> No assembly required</label>
+        </div>
+    </div>
+
+    <div style="display:flex; gap:10px; margin-top:12px; align-items:center;">
+        <input type="text" id="product-type-query" class="search-input" placeholder="Search product type">
+        <button type="button" id="suggest-product-type-btn">Suggest Product Types</button>
+        <select id="product-type-select" class="search-input" style="min-width:300px;">
+            <option value="">Select product type...</option>
+        </select>
+    </div>
+
+    <div id="browse-node-section" style="margin-top:14px; display:none;">
+        <div style="font-weight:700; margin-bottom:8px;">Suggested browse nodes</div>
+        <div id="browse-node-options"></div>
+    </div>
+
+    <div id="listing-preview-status" style="margin-top:14px;"></div>
+
+    <div id="dynamic-required-fields" style="margin-top:16px;"></div>
+
+    <div style="display:flex; gap:10px; margin-top:16px;">
+        <button type="button" id="submit-new-product-btn" disabled>Submit Approved Listing</button>
+        <button type="button" id="refresh-listing-status-btn" style="display:none;">Refresh Amazon Status</button>
+    </div>
+
+    <div id="submission-status" style="margin-top:14px;"></div>
+    <pre id="new-product-result" style="margin-top:14px; white-space:pre-wrap; background:#f8f9fa; padding:12px; border-radius:8px;"></pre>
+</div>
+
+<script>
+async function searchCatalog() {
+    const query = document.getElementById("query").value.trim();
+    const marketplaceId = document.getElementById("marketplace_id").value;
+    const csrfToken = document.getElementById("csrf_token").value;
+    const statusDiv = document.getElementById("search-status");
+    const resultsDiv = document.getElementById("results");
+
+    if (!query) {
+        statusDiv.innerHTML = "<div>Please enter a search term.</div>";
+        resultsDiv.innerHTML = "";
+        return;
+    }
+
+    statusDiv.innerHTML = "<div>Searching...</div>";
+    resultsDiv.innerHTML = "";
+
+    try {
+        const response = await fetch("/amazon/search-catalog-items", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrfToken
+            },
+            body: JSON.stringify({
+                query: query,
+                marketplace_id: marketplaceId
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            statusDiv.innerHTML = `<div>${data.error || "Search failed."}</div>`;
+            return;
+        }
+
+        statusDiv.innerHTML = `
+            <div>
+                Found <strong>${data.count}</strong> result(s)
+                using: <strong>${data.searches_run.join(", ")}</strong>
+            </div>
+        `;
+
+        if (!data.items || !data.items.length) {
+            resultsDiv.innerHTML = "<div>No results found.</div>";
+            return;
+        }
+
+        const html = data.items.map(item => {
+            const summary = item.summaries?.[0] || {};
+            const image = item.image || "";
+            const title = summary.itemName || "No title";
+            const brand = summary.brand || "";
+            const asin = item.asin || "";
+
+            return `
+            <div style="display:flex; gap:14px; padding:12px; border:1px solid #ddd; border-radius:8px; margin-bottom:10px;">
+
+                <div style="width:90px;">
+                    ${image ? `<img src="${image}" style="max-width:90px;max-height:90px;">` : ""}
+                </div>
+
+                <div style="flex:1;">
+                    <div style="font-weight:700">${title}</div>
+                    <div>ASIN: ${asin}</div>
+                    <div>Brand: ${brand}</div>
+
+                    <div id="restrictions-${asin}">
+                        Checking eligibility...
+                    </div>
+
+                <button id="select-${asin}" style="display:none"
+                        onclick="showPriceField('${asin}')">
+                    Select
+                </button>
+
+                <div id="listing-builder-${asin}" style="margin-top:10px;"></div>
+
+                </div>
+
+            </div>
+            `;
+        }).join("");
+
+        resultsDiv.innerHTML = html;
+
+        data.items.forEach(item => {
+            checkRestrictions(item.asin);
+        });
+
+    } catch (error) {
+        statusDiv.innerHTML = `<div>Error: ${error.message}</div>`;
+    }
+}
+async function getListingRestrictions(asin) {
+    const marketplaceSelect = document.getElementById("marketplace_id");
+    const marketplaceId = document.getElementById("marketplace_id").value;
+    const csrfToken = document.getElementById("csrf_token").value;
+    const region = marketplaceSelect.selectedOptions[0].dataset.region;
+
+    const response = await fetch("/amazon/get-listing-restrictions", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify({
+            asin: asin,
+            marketplace_id: marketplaceId,
+            condition_type: "new_new",
+            region: region
+        })
+    });
+
+    return await response.json();
+}
+async function checkRestrictions(asin) {
+
+    const target = document.getElementById(`restrictions-${asin}`);
+    const selectBtn = document.getElementById(`select-${asin}`);
+
+    try {
+
+        const data = await getListingRestrictions(asin);
+
+        if (data.error) {
+            target.innerHTML = `<div style="color:#b00020;">Error</div>`;
+            return;
+        }
+
+        const restrictionMessages = {
+            APPROVAL_REQUIRED: "Approval required",
+            ASIN_NOT_FOUND: "ASIN not in marketplace",
+            NOT_ELIGIBLE: "Not eligible to list"
+        };
+
+        if (data.status === "ALLOWED") {
+
+            target.innerHTML = `
+                <span style="color:#0a7f2e;font-weight:600;">
+                    🟢 Listable
+                </span>
+            `;
+
+            selectBtn.style.display = "inline-block";
+            return;
+        }
+
+        const msg =
+            restrictionMessages[data.reasonCode] ||
+            data.reasonCode ||
+            "Restricted";
+
+        let approvalBtn = "";
+
+        if (data.reasonCode === "APPROVAL_REQUIRED" && data.approvalLink) {
+            approvalBtn = `
+                <button onclick="window.open('${data.approvalLink}','_blank')">
+                    Request approval
+                </button>
+            `;
+        }
+
+        target.innerHTML = `
+            <span style="color:#b00020;font-weight:600;">
+                🔒 ${msg}
+            </span>
+            ${approvalBtn}
+        `;
+
+    } catch (err) {
+
+        target.innerHTML = `<div style="color:#b00020;">Error</div>`;
+    }
+}
+
+function showPriceField(asin) {
+
+    const container = document.getElementById(`listing-builder-${asin}`);
+
+    container.innerHTML = `
+        <input
+            id="price-${asin}"
+            type="number"
+            step="0.01"
+            placeholder="Price"
+            style="width:120px;margin-right:8px;"
+        >
+
+        <button onclick="createListing('${asin}')">
+            Create Listing
+        </button>
+    `;
+}
+
+function buildListingForm(asin, schema) {
+    const container = document.getElementById(`listing-builder-${asin}`);
+    if (!container) return;
+
+    container.innerHTML = `
+        <input id="price-${asin}" type="number" step="0.01" placeholder="Price">
+        <button onclick="createListing('${asin}')">Create Listing</button>
+    `;
+}
+
+async function createListing(asin) {
+
+    const price = document.getElementById(`price-${asin}`).value;
+
+    const marketplaceSelect = document.getElementById("marketplace_id");
+
+    const marketplaceId = marketplaceSelect.value;
+    const region = marketplaceSelect.selectedOptions[0].dataset.region;
+
+    const csrfToken = document.getElementById("csrf_token").value;
+
+    const res = await fetch("/amazon/create-listing", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify({
+            asin: asin,
+            price: price,
+            marketplace_id: marketplaceId,
+            region: region
+        })
+    });
+
+    const data = await res.json();
+
+    console.log(data);
+}
+async function suggestProductTypesForNewItem() {
+    const marketplaceSelect = document.getElementById("marketplace_id");
+    const marketplaceId = marketplaceSelect.value;
+    const region = marketplaceSelect.selectedOptions[0].dataset.region;
+    const q = document.getElementById("product-type-query").value.trim();
+    const select = document.getElementById("product-type-select");
+
+    if (!q) {
+        return;
+    }
+
+    select.innerHTML = `<option value="">Loading...</option>`;
+
+    const url = `/amazon/product-types/suggest?q=${encodeURIComponent(q)}&marketplace_ids=${encodeURIComponent(marketplaceId)}&region=${encodeURIComponent(region)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    const types = data.productTypes || [];
+
+    if (!types.length) {
+        select.innerHTML = `<option value="">No product types found</option>`;
+        return;
+    }
+
+    select.innerHTML = `<option value="">Select product type...</option>` + types.map(pt => {
+        return `<option value="${pt.name}">${pt.displayName || pt.name}</option>`;
+    }).join("");
+
+    const matchingType = currentChosenProductType && types.find(
+        pt => pt.name === currentChosenProductType
+    );
+    if (matchingType) {
+        select.value = currentChosenProductType;
+    } else if (types.length === 1) {
+        currentChosenProductType = types[0].name;
+        select.value = currentChosenProductType;
+        select.dispatchEvent(new Event("change"));
+    }
+}
+
+let currentNewProductSku = "";
+let currentDynamicFieldConfigs = [];
+let currentDynamicValues = {};
+let currentSelectedBrowseNode = null;
+let autoPreviewTimer = null;
+let currentPreviewToken = "";
+let lastSubmittedSku = "";
+let currentSourceProduct = null;
+let currentChosenProductType = "";
+
+const FIXED_FACT_FIELDS = [
+    "country_of_origin",
+    "item_package_dimensions",
+    "item_length_width_height",
+    "item_package_weight",
+    "manufacturer_minimum_age",
+    "manufacturer_maximum_age",
+    "language",
+    "eu_toys_safety_directive_language",
+    "material",
+    "model_number",
+    "part_number",
+    "unit_count",
+    "included_components",
+    "warranty_description",
+    "safety_warning",
+    "eu_toys_safety_directive_warning",
+    "eu_toys_safety_directive_age_warning",
+    "is_assembly_required"
+];
+
+function factValue(id) {
+    return document.getElementById(id)?.value.trim() || "";
+}
+
+function collectProductFactValues() {
+    const values = {};
+    const country = factValue("fact-country-origin").toUpperCase();
+    const length = factValue("fact-package-length");
+    const width = factValue("fact-package-width");
+    const height = factValue("fact-package-height");
+    const weight = factValue("fact-package-weight");
+    const language = factValue("fact-language");
+
+    if (country) values.country_of_origin = country;
+    if (length && width && height) {
+        values.item_package_dimensions = { length, width, height, unit: "centimeters" };
+        if (document.getElementById("fact-use-package-as-item").checked) {
+            values.item_length_width_height = { length, width, height, unit: "centimeters" };
+        }
+    }
+    if (weight) values.item_package_weight = { value: weight, unit: "grams" };
+    if (factValue("fact-minimum-age")) values.manufacturer_minimum_age = factValue("fact-minimum-age");
+    if (factValue("fact-maximum-age")) values.manufacturer_maximum_age = factValue("fact-maximum-age");
+    if (language) {
+        values.language = { value: language, type: "original" };
+        values.eu_toys_safety_directive_language = language;
+    }
+    if (factValue("fact-material")) values.material = factValue("fact-material");
+    if (factValue("fact-model-number")) values.model_number = factValue("fact-model-number");
+    if (factValue("fact-part-number")) values.part_number = factValue("fact-part-number");
+    if (factValue("fact-unit-count")) values.unit_count = factValue("fact-unit-count");
+    if (factValue("fact-included-components")) values.included_components = factValue("fact-included-components");
+    if (factValue("fact-warranty")) values.warranty_description = factValue("fact-warranty");
+    if (document.getElementById("fact-no-warning").checked) {
+        values.safety_warning = "No warning applicable.";
+        values.eu_toys_safety_directive_language = "none";
+        values.eu_toys_safety_directive_warning = "no_warning_applicable";
+        values.eu_toys_safety_directive_age_warning = "no_warning_applicable";
+    }
+    if (document.getElementById("fact-no-assembly").checked) {
+        values.is_assembly_required = false;
+    }
+    return values;
+}
+
+function getMarketplaceId() {
+    return document.getElementById("marketplace_id").value;
+}
+
+function getRegionFromMarketplace() {
+    const marketplaceSelect = document.getElementById("marketplace_id");
+    return marketplaceSelect.selectedOptions[0].dataset.region;
+}
+
+function getBaseData() {
+    return {
+        item_name: document.getElementById("new-item-name").value.trim(),
+        brand: document.getElementById("new-brand").value.trim(),
+        manufacturer: document.getElementById("new-manufacturer").value.trim(),
+        external_id: document.getElementById("new-external-id").value.trim(),
+        external_id_type: document.getElementById("new-external-id-type").value,
+        price: document.getElementById("new-price").value.trim()
+    };
+}
+
+function baseDataReady() {
+    const data = getBaseData();
+    return !!(
+        data.item_name &&
+        data.brand &&
+        data.external_id &&
+        data.price &&
+        document.getElementById("product-type-select").value
+    );
+}
+
+async function ensureSku() {
+    if (currentNewProductSku) {
+        return currentNewProductSku;
+    }
+
+    const res = await fetch("/amazon/sku/suggest");
+    const data = await res.json();
+    currentNewProductSku = data.sku || "";
+    return currentNewProductSku;
+}
+
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
+async function suggestBrowseNodes() {
+    const section = document.getElementById("browse-node-section");
+    const target = document.getElementById("browse-node-options");
+    const csrfToken = document.getElementById("csrf_token").value;
+
+    const marketplaceId = getMarketplaceId();
+    const baseData = getBaseData();
+
+    if (!marketplaceId || (!baseData.item_name && !baseData.brand)) {
+        section.style.display = "none";
+        target.innerHTML = "";
+        return;
+    }
+
+    const res = await fetch("/amazon/suggest-browse-nodes", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify({
+            marketplace_id: marketplaceId,
+            item_name: baseData.item_name,
+            brand: baseData.brand
+        })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || data.error) {
+        section.style.display = "none";
+        target.innerHTML = "";
+        return;
+    }
+
+    const suggestions = data.suggestions || [];
+
+    if (!suggestions.length) {
+        section.style.display = "none";
+        target.innerHTML = "";
+        return;
+    }
+
+    section.style.display = "block";
+
+    target.innerHTML = suggestions.map((row, idx) => {
+        const checked = currentSelectedBrowseNode && String(currentSelectedBrowseNode.browse_node_id) === String(row.browse_node_id);
+        return `
+            <label style="display:block; border:1px solid #ddd; border-radius:8px; padding:10px; margin-bottom:8px; cursor:pointer;">
+                <div style="display:flex; gap:10px; align-items:flex-start;">
+                    <input
+                        type="radio"
+                        name="browse-node-choice"
+                        value="${escapeHtml(row.browse_node_id)}"
+                        data-browse-node-id="${escapeHtml(row.browse_node_id)}"
+                        data-browse-node-name="${escapeHtml(row.browse_node_name)}"
+                        data-browse-node-path="${escapeHtml(row.browse_node_path)}"
+                        ${checked ? "checked" : ""}
+                    >
+                    <div>
+                        <div style="font-weight:700;">${escapeHtml(row.browse_node_name)}</div>
+                        <div style="font-size:13px; color:#666;">${escapeHtml(row.browse_node_path)}</div>
+                        <div style="font-size:12px; color:#888; margin-top:4px;">
+                            ID: ${escapeHtml(row.browse_node_id)} · Matches: ${escapeHtml(row.hits)}
+                        </div>
+                    </div>
+                </div>
+            </label>
+        `;
+    }).join("");
+
+    document.querySelectorAll('input[name="browse-node-choice"]').forEach(el => {
+        el.addEventListener("change", () => {
+            currentSelectedBrowseNode = {
+                browse_node_id: el.dataset.browseNodeId,
+                browse_node_name: el.dataset.browseNodeName,
+                browse_node_path: el.dataset.browseNodePath
+            };
+            currentDynamicValues.recommended_browse_nodes = {
+                value: el.dataset.browseNodeId
+            };
+            scheduleAutoPreview();
+        });
+    });
+
+    if (!currentSelectedBrowseNode && suggestions.length === 1) {
+        const only = suggestions[0];
+        currentSelectedBrowseNode = {
+            browse_node_id: String(only.browse_node_id),
+            browse_node_name: only.browse_node_name,
+            browse_node_path: only.browse_node_path
+        };
+        currentDynamicValues.recommended_browse_nodes = {
+            value: String(only.browse_node_id)
+        };
+        const radio = document.querySelector('input[name="browse-node-choice"]');
+        if (radio) {
+            radio.checked = true;
+        }
+    }
+}
+
+
+function resetBrowseNodeSuggestions() {
+    currentSelectedBrowseNode = null;
+    delete currentDynamicValues.recommended_browse_nodes;
+
+    const section = document.getElementById("browse-node-section");
+    const target = document.getElementById("browse-node-options");
+
+    if (section) {
+        section.style.display = "none";
+    }
+    if (target) {
+        target.innerHTML = "";
+    }
+}
+
+function renderDynamicFields(fields) {
+    const target = document.getElementById("dynamic-required-fields");
+
+    if (!target) {
+        return;
+    }
+
+    if (!fields || !fields.length) {
+        target.innerHTML = "";
+        return;
+    }
+
+    const html = fields.map(field => {
+        const star = field.required ? " *" : "";
+        const help = field.help_text
+            ? `<div style="font-size:12px;color:#666;margin-top:4px;">${escapeHtml(field.help_text)}</div>`
+            : "";
+
+        if (field.ui_type === "text" || field.ui_type === "text_object") {
+            const value = currentDynamicValues[field.name] ?? "";
+            return `
+                <div style="margin-bottom:14px;">
+                    <label style="display:block;font-weight:600;margin-bottom:6px;">
+                        ${escapeHtml(field.label)}${star}
+                    </label>
+                    <input
+                        type="text"
+                        class="search-input dynamic-field"
+                        data-field-name="${escapeHtml(field.name)}"
+                        value="${escapeHtml(value)}"
+                    >
+                    ${help}
+                </div>
+            `;
+        }
+
+        if (field.ui_type === "textarea") {
+            const value = currentDynamicValues[field.name] ?? "";
+            return `
+                <div style="margin-bottom:14px;">
+                    <label style="display:block;font-weight:600;margin-bottom:6px;">
+                        ${escapeHtml(field.label)}${star}
+                    </label>
+                    <textarea
+                        class="search-input dynamic-field"
+                        data-field-name="${escapeHtml(field.name)}"
+                        rows="4"
+                        style="width:100%;"
+                    >${escapeHtml(value)}</textarea>
+                    ${help}
+                </div>
+            `;
+        }
+
+        if (field.ui_type === "language") {
+            const value = currentDynamicValues[field.name] || {};
+            return `
+                <div style="margin-bottom:14px;">
+                    <label style="display:block;font-weight:600;margin-bottom:6px;">
+                        ${escapeHtml(field.label)}${star}
+                    </label>
+                    <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">
+                        <select class="search-input dynamic-language-value" data-field-name="${escapeHtml(field.name)}">
+                            <option value="">Language...</option>
+                            ${(field.options || []).map(opt => `
+                                <option value="${escapeHtml(opt.value)}" ${String(value.value || "") === String(opt.value) ? "selected" : ""}>
+                                    ${escapeHtml(opt.label)}
+                                </option>
+                            `).join("")}
+                        </select>
+                        <select class="search-input dynamic-language-type" data-field-name="${escapeHtml(field.name)}">
+                            ${(field.type_options || []).map(opt => `
+                                <option value="${escapeHtml(opt.value)}" ${String(value.type || "original") === String(opt.value) ? "selected" : ""}>
+                                    ${escapeHtml(opt.label)}
+                                </option>
+                            `).join("")}
+                        </select>
+                    </div>
+                    ${help}
+                </div>
+            `;
+        }
+
+        if (
+            field.ui_type === "select" ||
+            field.ui_type === "select_object" ||
+            field.ui_type === "boolean_select_object" ||
+            field.ui_type === "rating" ||
+            (field.ui_type === "browse_node" && (field.options || []).length)
+        ) {
+            const value = currentDynamicValues[field.name] ?? "";
+            if (field.ui_type === "select_object" && field.allow_custom_value) {
+                const listId = `field-options-${field.name}`;
+                return `
+                    <div style="margin-bottom:14px;">
+                        <label style="display:block;font-weight:600;margin-bottom:6px;">
+                            ${escapeHtml(field.label)}${star}
+                        </label>
+                        <input
+                            type="text"
+                            list="${escapeHtml(listId)}"
+                            class="search-input dynamic-field"
+                            data-field-name="${escapeHtml(field.name)}"
+                            value="${escapeHtml(value)}"
+                        >
+                        <datalist id="${escapeHtml(listId)}">
+                            ${(field.options || []).map(opt => `
+                                <option value="${escapeHtml(opt.value)}">${escapeHtml(opt.label)}</option>
+                            `).join("")}
+                        </datalist>
+                        ${help}
+                    </div>
+                `;
+            }
+            return `
+                <div style="margin-bottom:14px;">
+                    <label style="display:block;font-weight:600;margin-bottom:6px;">
+                        ${escapeHtml(field.label)}${star}
+                    </label>
+                    <select class="search-input dynamic-field" data-field-name="${escapeHtml(field.name)}">
+                        <option value="">Select...</option>
+                        ${(field.options || []).map(opt => `
+                            <option value="${escapeHtml(opt.value)}" ${String(value) === String(opt.value) ? "selected" : ""}>
+                                ${escapeHtml(opt.label)}
+                            </option>
+                        `).join("")}
+                    </select>
+                    ${help}
+                </div>
+            `;
+        }
+
+        if (field.ui_type === "multi_select") {
+            const selectedValues = Array.isArray(currentDynamicValues[field.name])
+                ? currentDynamicValues[field.name].map(String)
+                : [];
+            return `
+                <div style="margin-bottom:14px;">
+                    <label style="display:block;font-weight:600;margin-bottom:6px;">
+                        ${escapeHtml(field.label)}${star}
+                    </label>
+                    <select multiple class="search-input dynamic-field" data-field-name="${escapeHtml(field.name)}" style="min-height:120px;">
+                        ${(field.options || []).map(opt => `
+                            <option value="${escapeHtml(opt.value)}" ${selectedValues.includes(String(opt.value)) ? "selected" : ""}>
+                                ${escapeHtml(opt.label)}
+                            </option>
+                        `).join("")}
+                    </select>
+                    ${help}
+                </div>
+            `;
+        }
+
+        if (field.ui_type === "checkbox" || field.ui_type === "checkbox_object") {
+            const checked = !!currentDynamicValues[field.name];
+            return `
+                <div style="margin-bottom:14px;">
+                    <label style="display:flex;align-items:center;gap:8px;font-weight:600;">
+                        <input
+                            type="checkbox"
+                            class="dynamic-field"
+                            data-field-name="${escapeHtml(field.name)}"
+                            ${checked ? "checked" : ""}
+                        >
+                        ${escapeHtml(field.label)}${star}
+                    </label>
+                    ${help}
+                </div>
+            `;
+        }
+
+        if (field.ui_type === "number" || field.ui_type === "number_object" || field.ui_type === "money") {
+            const value = currentDynamicValues[field.name] ?? "";
+            return `
+                <div style="margin-bottom:14px;">
+                    <label style="display:block;font-weight:600;margin-bottom:6px;">
+                        ${escapeHtml(field.label)}${star}
+                    </label>
+                    <input
+                        type="number"
+                        step="0.01"
+                        class="search-input dynamic-field"
+                        data-field-name="${escapeHtml(field.name)}"
+                        value="${escapeHtml(value)}"
+                    >
+                    ${help}
+                </div>
+            `;
+        }
+
+        if (field.ui_type === "repeatable_text") {
+            const values = Array.isArray(currentDynamicValues[field.name]) && currentDynamicValues[field.name].length
+                ? currentDynamicValues[field.name]
+                : [""];
+
+            return `
+                <div style="margin-bottom:14px;" data-repeatable-name="${escapeHtml(field.name)}">
+                    <label style="display:block;font-weight:600;margin-bottom:6px;">
+                        ${escapeHtml(field.label)}${star}
+                    </label>
+                    ${values.map(v => `
+                        <input
+                            type="text"
+                            class="search-input dynamic-repeatable"
+                            data-field-name="${escapeHtml(field.name)}"
+                            value="${escapeHtml(v)}"
+                            style="display:block;width:100%;margin-bottom:8px;"
+                        >
+                    `).join("")}
+                    <button type="button" class="add-repeatable-btn" data-field-name="${escapeHtml(field.name)}">
+                        Add another
+                    </button>
+                    ${help}
+                </div>
+            `;
+        }
+
+        if (field.ui_type === "measurement") {
+            const value = currentDynamicValues[field.name] || {};
+            const unitControl = (field.unit_options || []).length
+                ? `
+                    <select
+                        class="search-input dynamic-measurement-unit"
+                        data-field-name="${escapeHtml(field.name)}"
+                    >
+                        <option value="">Unit...</option>
+                        ${(field.unit_options || []).map(opt => `
+                            <option value="${escapeHtml(opt.value)}" ${String(value.unit || "") === String(opt.value) ? "selected" : ""}>
+                                ${escapeHtml(opt.label)}
+                            </option>
+                        `).join("")}
+                    </select>
+                `
+                : `
+                    <input
+                        type="text"
+                        class="search-input dynamic-measurement-unit"
+                        data-field-name="${escapeHtml(field.name)}"
+                        placeholder="Unit"
+                        value="${escapeHtml(value.unit || "")}"
+                    >
+                `;
+            return `
+                <div style="margin-bottom:14px;">
+                    <label style="display:block;font-weight:600;margin-bottom:6px;">
+                        ${escapeHtml(field.label)}${star}
+                    </label>
+                    <div style="display:flex;gap:8px;">
+                        <input
+                            type="number"
+                            step="0.01"
+                            class="search-input dynamic-measurement-value"
+                            data-field-name="${escapeHtml(field.name)}"
+                            placeholder="Value"
+                            value="${escapeHtml(value.value || "")}"
+                        >
+                        ${unitControl}
+                    </div>
+                    ${help}
+                </div>
+            `;
+        }
+
+        if (field.ui_type === "dimensions" || field.ui_type === "dimensions_lw") {
+            const value = currentDynamicValues[field.name] || {};
+            const unitControl = (field.unit_options || []).length
+                ? `
+                    <select
+                        class="search-input dynamic-dim-unit"
+                        data-field-name="${escapeHtml(field.name)}"
+                    >
+                        <option value="">Unit...</option>
+                        ${(field.unit_options || []).map(opt => `
+                            <option value="${escapeHtml(opt.value)}" ${String(value.unit || "") === String(opt.value) ? "selected" : ""}>
+                                ${escapeHtml(opt.label)}
+                            </option>
+                        `).join("")}
+                    </select>
+                `
+                : `
+                    <input
+                        type="text"
+                        class="search-input dynamic-dim-unit"
+                        data-field-name="${escapeHtml(field.name)}"
+                        placeholder="Unit"
+                        value="${escapeHtml(value.unit || "")}"
+                    >
+                `;
+            const heightInput = field.ui_type === "dimensions" ? `
+                <input
+                    type="number"
+                    step="0.01"
+                    class="search-input dynamic-dim-height"
+                    data-field-name="${escapeHtml(field.name)}"
+                    placeholder="Height"
+                    value="${escapeHtml(value.height || "")}"
+                >
+            ` : "";
+
+            const cols = field.ui_type === "dimensions" ? 4 : 3;
+
+            return `
+                <div style="margin-bottom:14px;">
+                    <label style="display:block;font-weight:600;margin-bottom:6px;">
+                        ${escapeHtml(field.label)}${star}
+                    </label>
+                    <div style="display:grid;grid-template-columns:repeat(${cols}, minmax(120px,1fr));gap:8px;">
+                        <input
+                            type="number"
+                            step="0.01"
+                            class="search-input dynamic-dim-length"
+                            data-field-name="${escapeHtml(field.name)}"
+                            placeholder="Length"
+                            value="${escapeHtml(value.length || "")}"
+                        >
+                        <input
+                            type="number"
+                            step="0.01"
+                            class="search-input dynamic-dim-width"
+                            data-field-name="${escapeHtml(field.name)}"
+                            placeholder="Width"
+                            value="${escapeHtml(value.width || "")}"
+                        >
+                        ${heightInput}
+                        ${unitControl}
+                    </div>
+                    ${help}
+                </div>
+            `;
+        }
+
+        return `
+            <div style="margin-bottom:14px;padding:10px;border:1px solid #ddd;border-radius:8px;">
+                <strong>${escapeHtml(field.label)}${star}</strong><br>
+                Unsupported field type: ${escapeHtml(field.ui_type || "unknown")}
+            </div>
+        `;
+    }).join("");
+
+    target.innerHTML = `
+        <div style="margin-bottom:10px;font-weight:700;">Amazon still needs these fields</div>
+        ${html}
+    `;
+
+    attachDynamicFieldListeners();
+}
+
+function collectDynamicValues() {
+    const values = { ...currentDynamicValues };
+
+    FIXED_FACT_FIELDS.forEach(name => delete values[name]);
+    Object.assign(values, collectProductFactValues());
+
+    document.querySelectorAll(".dynamic-field").forEach(el => {
+        const name = el.dataset.fieldName;
+        if (!name) {
+            return;
+        }
+
+        if (el.type === "checkbox") {
+            values[name] = el.checked;
+        } else if (el.tagName === "SELECT" && el.multiple) {
+            values[name] = Array.from(el.selectedOptions).map(option => option.value);
+        } else {
+            values[name] = el.value.trim();
+        }
+    });
+
+    const repeatableMap = {};
+    document.querySelectorAll(".dynamic-repeatable").forEach(el => {
+        const name = el.dataset.fieldName;
+        if (!name) {
+            return;
+        }
+        if (!repeatableMap[name]) {
+            repeatableMap[name] = [];
+        }
+        const v = el.value.trim();
+        if (v) {
+            repeatableMap[name].push(v);
+        }
+    });
+
+    Object.entries(repeatableMap).forEach(([name, vals]) => {
+        values[name] = vals;
+    });
+
+    const measurementNames = new Set();
+    document.querySelectorAll(".dynamic-measurement-value, .dynamic-measurement-unit").forEach(el => {
+        measurementNames.add(el.dataset.fieldName);
+    });
+
+    measurementNames.forEach(name => {
+        values[name] = {
+            value: document.querySelector(`.dynamic-measurement-value[data-field-name="${name}"]`)?.value.trim() || "",
+            unit: document.querySelector(`.dynamic-measurement-unit[data-field-name="${name}"]`)?.value.trim() || ""
+        };
+    });
+
+    const dimensionNames = new Set();
+    document.querySelectorAll(".dynamic-dim-length, .dynamic-dim-width, .dynamic-dim-height, .dynamic-dim-unit").forEach(el => {
+        dimensionNames.add(el.dataset.fieldName);
+    });
+
+    dimensionNames.forEach(name => {
+        values[name] = {
+            length: document.querySelector(`.dynamic-dim-length[data-field-name="${name}"]`)?.value.trim() || "",
+            width: document.querySelector(`.dynamic-dim-width[data-field-name="${name}"]`)?.value.trim() || "",
+            height: document.querySelector(`.dynamic-dim-height[data-field-name="${name}"]`)?.value.trim() || "",
+            unit: document.querySelector(`.dynamic-dim-unit[data-field-name="${name}"]`)?.value.trim() || ""
+        };
+    });
+
+    const languageNames = new Set();
+    document.querySelectorAll(".dynamic-language-value, .dynamic-language-type").forEach(el => {
+        languageNames.add(el.dataset.fieldName);
+    });
+
+    languageNames.forEach(name => {
+        values[name] = {
+            value: document.querySelector(`.dynamic-language-value[data-field-name="${name}"]`)?.value.trim() || "",
+            type: document.querySelector(`.dynamic-language-type[data-field-name="${name}"]`)?.value.trim() || "original"
+        };
+    });
+
+    currentDynamicValues = values;
+    return values;
+}
+
+function attachDynamicFieldListeners() {
+    document.querySelectorAll(".dynamic-field, .dynamic-repeatable, .dynamic-measurement-value, .dynamic-measurement-unit, .dynamic-dim-length, .dynamic-dim-width, .dynamic-dim-height, .dynamic-dim-unit, .dynamic-language-value, .dynamic-language-type").forEach(el => {
+        const tag = el.tagName.toLowerCase();
+        const type = (el.type || "").toLowerCase();
+
+        el.onblur = scheduleAutoPreview;
+        el.onchange = scheduleAutoPreview;
+
+        if (type === "checkbox" || tag === "select") {
+            el.onchange = scheduleAutoPreview;
+        }
+    });
+
+    document.querySelectorAll(".add-repeatable-btn").forEach(btn => {
+        btn.onclick = () => {
+            const name = btn.dataset.fieldName;
+            const wrapper = btn.closest(`[data-repeatable-name="${name}"]`);
+            const input = document.createElement("input");
+            input.type = "text";
+            input.className = "search-input dynamic-repeatable";
+            input.dataset.fieldName = name;
+            input.style.display = "block";
+            input.style.width = "100%";
+            input.style.marginBottom = "8px";
+            wrapper.insertBefore(input, btn);
+            attachDynamicFieldListeners();
+        };
+    });
+}
+
+function updatePreviewStatus(preview, canSubmit, notice = "") {
+    const target = document.getElementById("listing-preview-status");
+    const submitBtn = document.getElementById("submit-new-product-btn");
+
+    if (!target || !submitBtn) {
+        return;
+    }
+
+    const issues = preview?.issues || [];
+    const errors = issues.filter(issue => issue.severity === "ERROR");
+    const warnings = issues.filter(issue => issue.severity === "WARNING");
+    const issueRows = issues.map(issue => `
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid #ddd;">
+            <strong>${escapeHtml(issue.severity || "ISSUE")}</strong>
+            ${escapeHtml(issue.message || issue.code || "Amazon returned a listing issue.")}
+            ${(issue.attributeNames || []).length
+                ? `<div style="font-size:12px;color:#666;margin-top:3px;">${escapeHtml(issue.attributeNames.join(", "))}</div>`
+                : ""}
+        </div>
+    `).join("");
+
+    submitBtn.disabled = !canSubmit;
+
+    target.innerHTML = `
+        <div style="padding:10px;border:1px solid #ddd;border-radius:8px;">
+            <div><strong>Status:</strong> ${escapeHtml(preview?.status || "UNKNOWN")}</div>
+            <div><strong>Errors:</strong> ${errors.length}</div>
+            <div><strong>Warnings:</strong> ${warnings.length}</div>
+            ${notice ? `<div style="margin-top:8px;color:#7a4b00;">${escapeHtml(notice)}</div>` : ""}
+            ${issueRows}
+        </div>
+    `;
+}
+
+function applySourceProductTypeOption() {
+    const select = document.getElementById("product-type-select");
+    const productType = currentChosenProductType || "";
+    if (!productType) {
+        return;
+    }
+    select.innerHTML = `<option value="${escapeHtml(productType)}" selected>${escapeHtml(productType)}</option>`;
+}
+
+function setFactValue(id, value) {
+    const element = document.getElementById(id);
+    if (element && value !== undefined && value !== null) {
+        element.value = value;
+    }
+}
+
+function applySourceFacts() {
+    const reusable = currentSourceProduct?.reusable_values || {};
+    const packageDimensions = reusable.item_package_dimensions || {};
+    const packageWeight = reusable.item_package_weight || {};
+
+    setFactValue("fact-country-origin", reusable.country_of_origin || "");
+    setFactValue("fact-package-length", packageDimensions.length || "");
+    setFactValue("fact-package-width", packageDimensions.width || "");
+    setFactValue("fact-package-height", packageDimensions.height || "");
+    setFactValue(
+        "fact-package-weight",
+        packageWeight.unit === "kilograms"
+            ? Number(packageWeight.value || 0) * 1000
+            : (packageWeight.value || "")
+    );
+    setFactValue("fact-minimum-age", reusable.manufacturer_minimum_age || "");
+    setFactValue("fact-maximum-age", reusable.manufacturer_maximum_age || "");
+    setFactValue(
+        "fact-language",
+        reusable.eu_toys_safety_directive_language || reusable.language || ""
+    );
+    setFactValue("fact-material", reusable.material || "");
+    setFactValue("fact-model-number", reusable.model_number || "");
+    setFactValue("fact-part-number", reusable.part_number || "");
+    setFactValue("fact-unit-count", reusable.unit_count || "");
+    setFactValue("fact-included-components", reusable.included_components || "");
+    setFactValue("fact-warranty", reusable.warranty_description || "");
+    document.getElementById("fact-no-assembly").checked = reusable.is_assembly_required === false;
+    document.getElementById("fact-no-warning").checked = [
+        reusable.eu_toys_safety_directive_warning,
+        reusable.eu_toys_safety_directive_age_warning,
+        String(reusable.safety_warning || "").toLowerCase()
+    ].some(value => value === "no_warning_applicable" || value === "not applicable");
+}
+
+async function loadUsCatalogProduct() {
+    const asin = document.getElementById("source-us-asin").value.trim().toUpperCase();
+    const csrfToken = document.getElementById("csrf_token").value;
+    const summary = document.getElementById("source-product-summary");
+
+    if (!/^[A-Z0-9]{10}$/.test(asin)) {
+        summary.innerHTML = `<div style="color:#b00020;">Enter a valid 10-character US ASIN.</div>`;
+        return;
+    }
+
+    summary.innerHTML = `<div>Loading US catalog product...</div>`;
+    const res = await fetch("/amazon/import-us-catalog-product", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify({ asin })
+    });
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+        summary.innerHTML = `<div style="color:#b00020;">${escapeHtml(data.error || "US catalog import failed")}</div>`;
+        return;
+    }
+
+    currentSourceProduct = data.source;
+    currentChosenProductType = "";
+    currentNewProductSku = "";
+    currentDynamicFieldConfigs = [];
+    currentDynamicValues = { ...(currentSourceProduct.reusable_values || {}) };
+    currentPreviewToken = "";
+    resetBrowseNodeSuggestions();
+
+    document.getElementById("new-item-name").value = currentSourceProduct.item_name || "";
+    document.getElementById("new-brand").value = currentSourceProduct.brand || "";
+    document.getElementById("new-manufacturer").value = currentSourceProduct.manufacturer || "";
+    document.getElementById("new-external-id").value = currentSourceProduct.external_id || "";
+    if (currentSourceProduct.external_id_type) {
+        document.getElementById("new-external-id-type").value = currentSourceProduct.external_id_type;
+    }
+    applySourceFacts();
+    document.getElementById("product-type-query").value = currentSourceProduct.item_name || "";
+    await suggestProductTypesForNewItem();
+    document.getElementById("localize-content-btn").disabled = false;
+
+    summary.innerHTML = `
+        <div style="display:flex;gap:12px;align-items:center;padding:10px;border:1px solid #ddd;border-radius:8px;">
+            ${currentSourceProduct.image
+                ? `<img src="${escapeHtml(currentSourceProduct.image)}" alt="" style="width:72px;height:72px;object-fit:contain;">`
+                : ""}
+            <div>
+                <div style="font-weight:700;">${escapeHtml(currentSourceProduct.item_name || asin)}</div>
+                <div>${escapeHtml(currentSourceProduct.brand || "")}</div>
+                <div style="font-size:12px;color:#666;">ASIN ${escapeHtml(asin)} · US catalog type: ${escapeHtml(currentSourceProduct.product_type || "Unknown")}</div>
+            </div>
+        </div>
+    `;
+
+    await suggestBrowseNodes();
+    scheduleAutoPreview();
+}
+
+async function localizeTargetContent() {
+    if (!currentSourceProduct) {
+        return;
+    }
+
+    const csrfToken = document.getElementById("csrf_token").value;
+    const status = document.getElementById("localization-status");
+    const button = document.getElementById("localize-content-btn");
+    button.disabled = true;
+    status.innerHTML = `<div>Generating target marketplace content...</div>`;
+
+    const res = await fetch("/amazon/localize-listing-content", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify({
+            marketplace_id: getMarketplaceId(),
+            source: currentSourceProduct
+        })
+    });
+    const data = await res.json();
+    button.disabled = false;
+
+    if (!res.ok || !data.success) {
+        status.innerHTML = `<div style="color:#b00020;">${escapeHtml(data.error || "Content generation failed")}</div>`;
+        return;
+    }
+
+    const content = data.content || {};
+    document.getElementById("new-item-name").value = content.item_name || "";
+    currentDynamicValues = {
+        ...currentDynamicValues,
+        bullet_point: content.bullet_point || [],
+        product_description: content.product_description || ""
+    };
+    currentPreviewToken = "";
+
+    if (currentDynamicFieldConfigs.length) {
+        renderDynamicFields(currentDynamicFieldConfigs);
+    }
+    status.innerHTML = `<div style="color:#0a7f2e;font-weight:600;">${escapeHtml(data.target_language)} content generated for review.</div>`;
+    scheduleAutoPreview();
+}
+
+async function autoPreviewListing() {
+
+    const statusBox = document.getElementById("listing-preview-status");
+    const dynamicBox = document.getElementById("dynamic-required-fields");
+    const submitBtn = document.getElementById("submit-new-product-btn");
+    const resultPre = document.getElementById("new-product-result");
+
+    if (!baseDataReady()) {
+        currentPreviewToken = "";
+        if (statusBox) {
+            statusBox.innerHTML = "";
+        }
+        if (dynamicBox) {
+            dynamicBox.innerHTML = "";
+        }
+        if (submitBtn) {
+            submitBtn.disabled = true;
+        }
+        return;
+    }
+
+    const csrfToken = document.getElementById("csrf_token").value;
+    const marketplaceId = getMarketplaceId();
+    const region = getRegionFromMarketplace();
+    const productType = document.getElementById("product-type-select").value;
+
+    await suggestBrowseNodes();
+    await ensureSku();
+
+    const res = await fetch("/amazon/auto-preview-listing", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify({
+            marketplace_id: marketplaceId,
+            region: region,
+            product_type: productType,
+            sku: currentNewProductSku,
+            source_asin: currentSourceProduct?.asin || document.getElementById("source-us-asin").value.trim(),
+            base_data: getBaseData(),
+            dynamic_values: collectDynamicValues()
+        })
+    });
+
+    const data = await res.json();
+
+    if (resultPre) {
+        resultPre.textContent = JSON.stringify(data, null, 2);
+    }
+
+    if (!res.ok || !data.success) {
+        currentPreviewToken = "";
+        if (statusBox) {
+            statusBox.innerHTML = `<div style="color:#b00020;">${escapeHtml(data.error || "Preview failed")}</div>`;
+        }
+        if (submitBtn) {
+            submitBtn.disabled = true;
+        }
+        return;
+    }
+
+    const mergedFields = mergeDynamicFieldConfigs(
+        currentDynamicFieldConfigs,
+        data.dynamic_fields || []
+    );
+
+    const fieldSetChanged = !sameFieldSet(currentDynamicFieldConfigs, mergedFields);
+
+    currentDynamicFieldConfigs = mergedFields;
+
+    if (fieldSetChanged) {
+        renderDynamicFields(currentDynamicFieldConfigs);
+    }
+
+    currentPreviewToken = data.can_submit ? (data.preview_token || "") : "";
+    updatePreviewStatus(data.preview, !!currentPreviewToken, data.preview_notice || "");
+}
+
+function sameFieldSet(a, b) {
+    const aNames = (a || []).map(x => x.name).sort().join("|");
+    const bNames = (b || []).map(x => x.name).sort().join("|");
+    return aNames === bNames;
+}
+
+function mergeDynamicFieldConfigs(existingFields, newFields) {
+    const map = new Map();
+
+    (existingFields || []).forEach(field => {
+        map.set(field.name, field);
+    });
+
+    (newFields || []).forEach(field => {
+        const existing = map.get(field.name);
+        if (!existing) {
+            map.set(field.name, field);
+            return;
+        }
+
+        map.set(field.name, {
+            ...existing,
+            ...field,
+            required: existing.required || field.required,
+            options: (field.options && field.options.length) ? field.options : (existing.options || []),
+            type_options: (field.type_options && field.type_options.length) ? field.type_options : (existing.type_options || []),
+            allow_custom_value: existing.allow_custom_value || field.allow_custom_value
+        });
+    });
+
+    return Array.from(map.values());
+}
+
+function scheduleAutoPreview() {
+    clearTimeout(autoPreviewTimer);
+    currentPreviewToken = "";
+    const submitBtn = document.getElementById("submit-new-product-btn");
+    if (submitBtn) {
+        submitBtn.disabled = true;
+    }
+    autoPreviewTimer = setTimeout(() => {
+        autoPreviewListing();
+    }, 2500);
+}
+
+async function submitFinalNewCatalogProduct() {
+    const csrfToken = document.getElementById("csrf_token").value;
+    const resultPre = document.getElementById("new-product-result");
+    const statusBox = document.getElementById("submission-status");
+    const submitBtn = document.getElementById("submit-new-product-btn");
+
+    if (!currentPreviewToken) {
+        statusBox.innerHTML = `<div style="color:#b00020;">Validate the current listing before submitting it.</div>`;
+        return;
+    }
+
+    const confirmed = window.confirm(
+        `Submit SKU ${currentNewProductSku} to Amazon? This creates or fully updates the listing.`
+    );
+    if (!confirmed) {
+        return;
+    }
+
+    submitBtn.disabled = true;
+    statusBox.innerHTML = `<div>Revalidating and submitting to Amazon...</div>`;
+
+    const res = await fetch("/amazon/final-submit-listing", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify({
+            preview_token: currentPreviewToken,
+            confirmed: true
+        })
+    });
+
+    const data = await res.json();
+
+    if (resultPre) {
+        resultPre.textContent = JSON.stringify(data, null, 2);
+    }
+
+    if (!res.ok || !data.success) {
+        currentPreviewToken = "";
+        statusBox.innerHTML = `<div style="color:#b00020;">${escapeHtml(data.error || "Submission failed")}</div>`;
+        if (data.preview) {
+            updatePreviewStatus(data.preview, false);
+        }
+        return;
+    }
+
+    currentPreviewToken = "";
+    lastSubmittedSku = data.sku || currentNewProductSku;
+    statusBox.innerHTML = `
+        <div style="color:#0a7f2e;font-weight:600;">
+            Amazon accepted SKU ${escapeHtml(lastSubmittedSku)} for processing.
+        </div>
+    `;
+
+    const refreshBtn = document.getElementById("refresh-listing-status-btn");
+    refreshBtn.style.display = "inline-block";
+    setTimeout(refreshSubmittedListingStatus, 5000);
+}
+
+async function refreshSubmittedListingStatus() {
+    if (!lastSubmittedSku) {
+        return;
+    }
+
+    const csrfToken = document.getElementById("csrf_token").value;
+    const statusBox = document.getElementById("submission-status");
+    statusBox.innerHTML = `<div>Reading Amazon listing status...</div>`;
+
+    const res = await fetch("/amazon/get-listing-item", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify({
+            sku: lastSubmittedSku,
+            marketplace_id: getMarketplaceId()
+        })
+    });
+
+    const data = await res.json();
+    if (!res.ok || data.error) {
+        statusBox.innerHTML = `
+            <div style="color:#8a5a00;">
+                Amazon has not returned the processed listing yet: ${escapeHtml(data.error || "status unavailable")}
+            </div>
+        `;
+        return;
+    }
+
+    const summaries = data.summaries || [];
+    const statuses = summaries.flatMap(summary => summary.status || []);
+    const issues = data.issues || [];
+    const issueRows = issues.map(issue => `
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid #ddd;">
+            <strong>${escapeHtml(issue.severity || "ISSUE")}</strong>
+            ${escapeHtml(issue.message || issue.code || "Amazon returned a listing issue.")}
+        </div>
+    `).join("");
+
+    statusBox.innerHTML = `
+        <div style="padding:10px;border:1px solid #ddd;border-radius:8px;">
+            <div><strong>SKU:</strong> ${escapeHtml(lastSubmittedSku)}</div>
+            <div><strong>Amazon status:</strong> ${escapeHtml(statuses.join(", ") || "PROCESSING")}</div>
+            <div><strong>Issues:</strong> ${issues.length}</div>
+            ${issueRows}
+        </div>
+    `;
+}
+
+function isUserEditingDynamicField() {
+    const active = document.activeElement;
+    if (!active) {
+        return false;
+    }
+
+    return active.classList.contains("dynamic-field") ||
+           active.classList.contains("dynamic-repeatable") ||
+           active.classList.contains("dynamic-measurement-value") ||
+           active.classList.contains("dynamic-measurement-unit") ||
+           active.classList.contains("dynamic-dim-length") ||
+           active.classList.contains("dynamic-dim-width") ||
+           active.classList.contains("dynamic-dim-height") ||
+           active.classList.contains("dynamic-dim-unit") ||
+           active.classList.contains("dynamic-language-value") ||
+           active.classList.contains("dynamic-language-type") ||
+           active.classList.contains("product-fact");
+}
+
+document.getElementById("suggest-product-type-btn").addEventListener("click", suggestProductTypesForNewItem);
+document.getElementById("load-us-product-btn").addEventListener("click", loadUsCatalogProduct);
+document.getElementById("localize-content-btn").addEventListener("click", localizeTargetContent);
+document.getElementById("source-us-asin").addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {
+        loadUsCatalogProduct();
+    }
+});
+
+document.getElementById("marketplace_id").addEventListener("change", async function() {
+    document.getElementById("target-currency").textContent = this.selectedOptions[0].dataset.currency || "";
+    currentDynamicFieldConfigs = [];
+    currentDynamicValues = { ...(currentSourceProduct?.reusable_values || {}) };
+    currentPreviewToken = "";
+    lastSubmittedSku = "";
+    resetBrowseNodeSuggestions();
+    document.getElementById("product-type-select").innerHTML = `<option value="">Select product type...</option>`;
+    applySourceProductTypeOption();
+    if (currentSourceProduct) {
+        document.getElementById("new-item-name").value = currentSourceProduct.item_name || "";
+    }
+    document.getElementById("dynamic-required-fields").innerHTML = "";
+    document.getElementById("listing-preview-status").innerHTML = "";
+    document.getElementById("submission-status").innerHTML = "";
+    document.getElementById("localization-status").innerHTML = "";
+    document.getElementById("refresh-listing-status-btn").style.display = "none";
+});
+
+document.getElementById("product-type-select").addEventListener("change", async function() {
+    currentChosenProductType = this.value || currentChosenProductType;
+    currentDynamicFieldConfigs = [];
+    currentDynamicValues = { ...(currentSourceProduct?.reusable_values || {}) };
+    currentPreviewToken = "";
+    resetBrowseNodeSuggestions();
+    document.getElementById("dynamic-required-fields").innerHTML = "";
+    document.getElementById("listing-preview-status").innerHTML = "";
+    await autoPreviewListing();
+});
+
+["new-item-name", "new-brand", "new-manufacturer", "new-external-id", "new-price"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+        el.addEventListener("blur", () => {
+            if (id === "new-item-name" || id === "new-brand") {
+                resetBrowseNodeSuggestions();
+            }
+            scheduleAutoPreview();
+        });
+    }
+});
+
+const externalTypeEl = document.getElementById("new-external-id-type");
+if (externalTypeEl) {
+    externalTypeEl.addEventListener("change", scheduleAutoPreview);
+}
+
+document.querySelectorAll(".product-fact").forEach(element => {
+    element.addEventListener("change", scheduleAutoPreview);
+    element.addEventListener("blur", scheduleAutoPreview);
+});
+
+document.getElementById("submit-new-product-btn").addEventListener("click", submitFinalNewCatalogProduct);
+document.getElementById("refresh-listing-status-btn").addEventListener("click", refreshSubmittedListingStatus);
+
+document.getElementById("search-btn").addEventListener("click", searchCatalog);
+
+document.getElementById("query").addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {
+        searchCatalog();
+    }
+});
+</script>
+{% endblock %}

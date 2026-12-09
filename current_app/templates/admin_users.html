@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+
+{% block content %}
+<div class="container py-2" style="max-width: 960px;">
+  <div class="row g-4">
+    <section class="col-lg-5" aria-labelledby="create-user-title">
+      <h1 id="create-user-title" class="h3 mb-4">Create user</h1>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="alert {{ 'alert-success' if category == 'success' else 'alert-danger' }}" role="alert">
+            {{ message }}
+          </div>
+        {% endfor %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('manage_users') }}">
+        {{ form.hidden_tag() }}
+
+        <div class="mb-3">
+          {{ form.username.label(class="form-label") }}
+          {{ form.username(class="form-control", autocomplete="off", autofocus=true) }}
+          {% for error in form.username.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="mb-3">
+          {{ form.role.label(class="form-label") }}
+          {{ form.role(class="form-select") }}
+          {% for error in form.role.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="mb-3">
+          {{ form.password.label(class="form-label") }}
+          {{ form.password(class="form-control", autocomplete="new-password") }}
+          <div class="form-text">Use at least 12 characters. The user must replace it after signing in.</div>
+          {% for error in form.password.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="mb-4">
+          {{ form.confirm_password.label(class="form-label") }}
+          {{ form.confirm_password(class="form-control", autocomplete="new-password") }}
+          {% for error in form.confirm_password.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+
+        {{ form.submit(class="btn btn-primary") }}
+      </form>
+    </section>
+
+    <section class="col-lg-7" aria-labelledby="existing-users-title">
+      <h2 id="existing-users-title" class="h3 mb-4">Existing users</h2>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th scope="col">Username</th>
+              <th scope="col">Role</th>
+              <th scope="col">Password</th>
+              <th scope="col">Access</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for user in users %}
+              <tr class="{{ 'text-muted' if not user.is_active else '' }}">
+                <td>{{ user.username }}</td>
+                <td>
+                  {% if user.role == 2 %}
+                    Superuser
+                  {% else %}
+                    <form method="post" action="{{ url_for('update_user_role', user_id=user.id) }}" class="d-flex gap-2">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <select name="role" class="form-select form-select-sm" aria-label="Role for {{ user.username }}">
+                        <option value="0" {{ 'selected' if user.role == 0 else '' }}>User</option>
+                        <option value="1" {{ 'selected' if user.role == 1 else '' }}>Admin</option>
+                      </select>
+                      <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                    </form>
+                  {% endif %}
+                </td>
+                <td>{{ 'Change required' if user.must_change_password else 'Set' }}</td>
+                <td>
+                  {% if user.role == 2 %}
+                    Active
+                  {% else %}
+                    <form method="post" action="{{ url_for('update_user_status', user_id=user.id) }}"
+                          {% if user.is_active %}onsubmit="return confirm('Remove access for this account?')"{% endif %}>
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      {% if user.is_active %}
+                        <input type="hidden" name="action" value="deactivate">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                      {% else %}
+                        <input type="hidden" name="action" value="activate">
+                        <button type="submit" class="btn btn-sm btn-outline-success">Reactivate</button>
+                      {% endif %}
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-muted">No users found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

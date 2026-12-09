@@ -6,6 +6,7 @@ from unittest.mock import patch
 import tempfile
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'current_app'))
 from fba_planning import analyze,parse_report,inventory_rows,MARKETS,DE,UK,EU
+from fba_planning_worker import refresh_inventory
 import fba_planning
 
 
@@ -166,6 +167,29 @@ class PlanningTests(unittest.TestCase):
             'reservedQuantity':{'pendingCustomerOrderQuantity':9,'pendingTransshipmentQuantity':7,'fcProcessingQuantity':2}}}])
         self.assertEqual(rows['toy']['available'],4);self.assertEqual(rows['toy']['inbound'],6)
         self.assertEqual(rows['toy']['transfer'],7);self.assertEqual(rows['toy']['customerReserved'],9)
+
+    def test_inventory_refresh_uses_bounded_sku_batches(self):
+        catalog={'items':{f'sku{i}':{'active':True} for i in range(75)}}
+        saved=[];calls=[]
+        class API:
+            def call(self,path,params):
+                skus=params['sellerSkus'].split(',');calls.append(skus)
+                return {'payload':{'inventorySummaries':[{'sellerSku':sku,'condition':'NewItem','fnSku':sku,'inventoryDetails':{'fulfillableQuantity':1}} for sku in skus]}}
+        with patch('fba_planning_worker.latest_snapshot',side_effect=lambda kind,*args:catalog if kind=='catalog' else None),patch('fba_planning_worker.snapshot',side_effect=lambda *args:saved.append(args)),patch('fba_planning_worker.time.sleep'):
+            refresh_inventory(API(),Path('.'),DE)
+        self.assertEqual([len(c) for c in calls],[50,25]);self.assertEqual(len(saved[0][3]),75)
+
+    def test_partial_inventory_batch_failure_never_replaces_last_snapshot(self):
+        catalog={'items':{f'sku{i}':{'active':True} for i in range(75)}}
+        class API:
+            calls=0
+            def call(self,path,params):
+                self.calls+=1
+                if self.calls==2:raise TimeoutError('Temporary network failure')
+                return {'payload':{'inventorySummaries':[]}}
+        with patch('fba_planning_worker.latest_snapshot',side_effect=lambda kind,*args:catalog if kind=='catalog' else None),patch('fba_planning_worker.snapshot') as publish,patch('fba_planning_worker.time.sleep'):
+            with self.assertRaises(TimeoutError):refresh_inventory(API(),Path('.'),DE)
+            publish.assert_not_called()
 
 
 if __name__=='__main__':unittest.main()

@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% block title %}Amazon Delete Listings{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <h1 class="mb-4">Amazon Bulk Delete</h1>
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="lookup">
+
+        <div class="row g-2 align-items-end">
+          <div class="col-md-6">
+            <label class="form-label">ASIN or SKU</label>
+            <input
+              type="text"
+              name="q"
+              value="{{ q or '' }}"
+              class="form-control"
+              placeholder="Enter ASIN or seller SKU"
+              required
+            >
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Search as</label>
+            <select name="identifier_type" class="form-select">
+              <option value="ASIN" {% if identifier_type == 'ASIN' %}selected{% endif %}>ASIN</option>
+              <option value="SKU" {% if identifier_type == 'SKU' %}selected{% endif %}>Seller SKU</option>
+            </select>
+          </div>
+          <div class="col-md-auto">
+            <button type="submit" class="btn btn-primary">Check Amazon stock</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% if q %}
+    <div class="card mb-4 border-primary">
+      <div class="card-header bg-primary text-white">
+        Our inventory
+      </div>
+      <div class="card-body">
+        {% if internal_inventory_error %}
+          <div class="alert alert-danger mb-0">
+            Our inventory could not be loaded: {{ internal_inventory_error }}
+          </div>
+        {% elif internal_inventory %}
+          <p class="small text-muted mb-3">
+            Values come from our database. Set products are shown in sellable sets, consistent with the product frontend.
+          </p>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>ASIN</th>
+                  <th>ASIN US</th>
+                  <th>Set size</th>
+                  <th>Stellingen</th>
+                  <th>Importtoys</th>
+                  <th>Global USA</th>
+                  <th>DB Amazon</th>
+                  <th>Zapfilment</th>
+                  <th>Outbound</th>
+                  <th>Printed USA</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for product in internal_inventory %}
+                  <tr>
+                    <td>{{ product.ProductTitle or 'Untitled product' }}</td>
+                    <td>{{ product.ASIN or '' }}</td>
+                    <td>{{ product.ASIN_US or '' }}</td>
+                    <td>{{ product.inventory_multiplier }}</td>
+                    <td>{{ product.stelling_count }}</td>
+                    <td><strong>{{ product.Importtoys }}</strong></td>
+                    <td><strong>{{ product.GlobalUSA }}</strong></td>
+                    <td>{{ product.Amazon }}</td>
+                    <td>{{ product.Zapfilment }}</td>
+                    <td>{{ product.outbound }}</td>
+                    <td>{{ product.printed_usa }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="alert alert-warning mb-0">
+            No matching product or inventory record was found in our database.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  {% if lookup_errors %}
+    <div class="alert alert-warning">
+      <strong>Some marketplaces could not be searched:</strong>
+      <ul class="mb-0 mt-2">
+        {% for error in lookup_errors %}
+          <li><strong>{{ error.marketplace_label }}</strong>: {{ error.message }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {% if delete_results %}
+    <div class="card mb-4">
+      <div class="card-header">Delete results</div>
+      <div class="card-body">
+        <ul class="mb-0">
+          {% for r in delete_results %}
+            <li>
+              <strong>{{ r.marketplace_label }}</strong> —
+              <code>{{ r.seller_sku }}</code> —
+              {% if r.state == 'success' %}
+                <span class="text-success">{{ r.message }}</span>
+              {% elif r.state == 'warning' %}
+                <span class="text-warning">{{ r.message }}</span>
+              {% else %}
+                <span class="text-danger">{{ r.message }}</span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if rows %}
+    <form method="post" id="bulk-delete-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="delete_selected">
+      <input type="hidden" name="q" value="{{ q }}">
+      <input type="hidden" name="identifier_type" value="{{ identifier_type }}">
+
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <span>Listings found</span>
+
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-select-all">
+              Select all safe
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-clear-all">
+              Clear
+            </button>
+            <span class="small text-muted">
+              Selected: <strong id="selected-count">0</strong>
+            </span>
+            <button
+              type="submit"
+              class="btn btn-danger btn-sm"
+              onclick="return confirm('Delete all selected listings? A live inventory re-check will run first.')"
+            >
+              Delete selected
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="width: 60px;">
+                  <input type="checkbox" id="toggle-all-safe" title="Select all safe-to-delete rows">
+                </th>
+                <th>Marketplace</th>
+                <th>ASIN</th>
+                <th>Item name</th>
+                <th>Seller SKU</th>
+                <th>Condition</th>
+                <th>Listing status</th>
+                <th>Listing qty</th>
+                <th>Total</th>
+                <th>Fulfillable</th>
+                <th>Reserved</th>
+                <th>Inbound W</th>
+                <th>Inbound S</th>
+                <th>Inbound R</th>
+                <th>Inbound Total</th>
+                <th>Researching</th>
+                <th>Unfulfillable</th>
+                <th>Status</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+                <tr>
+                  <td>
+                    <input
+                      type="checkbox"
+                      name="selected"
+                      value="{{ row.delete_token }}"
+                      class="delete-checkbox"
+                      {% if not row.safe_to_delete %}disabled{% endif %}
+                    >
+                  </td>
+                  <td>{{ row.marketplace_label }}</td>
+                  <td>{{ row.asin }}</td>
+                  <td>{{ row.item_name or '' }}</td>
+                  <td><code>{{ row.seller_sku }}</code></td>
+                  <td>{{ row.item_condition or '' }}</td>
+                  <td>{{ row.listing_status or '' }}</td>
+                  <td>{{ row.listing_quantity }}</td>
+                  <td>{{ row.total_quantity }}</td>
+                  <td>{{ row.fulfillable_quantity }}</td>
+                  <td>{{ row.reserved_quantity }}</td>
+                  <td>{{ row.inbound_working_quantity }}</td>
+                  <td>{{ row.inbound_shipped_quantity }}</td>
+                  <td>{{ row.inbound_receiving_quantity }}</td>
+                  <td>{{ row.inbound_total_quantity }}</td>
+                  <td>{{ row.researching_quantity }}</td>
+                  <td>{{ row.unfulfillable_quantity }}</td>
+                  <td>
+                    {% if row.safe_to_delete %}
+                      <span class="badge bg-success">Safe to delete</span>
+                    {% else %}
+                      <span class="badge bg-danger">Blocked</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ row.note }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </form>
+
+    <script>
+      (function () {
+        const master = document.getElementById("toggle-all-safe");
+        const btnSelectAll = document.getElementById("btn-select-all");
+        const btnClearAll = document.getElementById("btn-clear-all");
+        const countEl = document.getElementById("selected-count");
+
+        function getBoxes() {
+          return Array.from(document.querySelectorAll(".delete-checkbox:not(:disabled)"));
+        }
+
+        function updateCount() {
+          const boxes = getBoxes();
+          const checked = boxes.filter(cb => cb.checked).length;
+          countEl.textContent = checked;
+
+          if (master) {
+            master.checked = boxes.length > 0 && checked === boxes.length;
+            master.indeterminate = checked > 0 && checked < boxes.length;
+          }
+        }
+
+        function setAll(checked) {
+          getBoxes().forEach(cb => {
+            cb.checked = checked;
+          });
+          updateCount();
+        }
+
+        if (master) {
+          master.addEventListener("change", function () {
+            setAll(master.checked);
+          });
+        }
+
+        if (btnSelectAll) {
+          btnSelectAll.addEventListener("click", function () {
+            setAll(true);
+          });
+        }
+
+        if (btnClearAll) {
+          btnClearAll.addEventListener("click", function () {
+            setAll(false);
+          });
+        }
+
+        document.querySelectorAll(".delete-checkbox").forEach(cb => {
+          cb.addEventListener("change", updateCount);
+        });
+
+        updateCount();
+      })();
+    </script>
+  {% elif q %}
+    <div class="alert alert-warning">No matching listings were returned by Amazon.</div>
+  {% endif %}
+</div>
+{% endblock %}

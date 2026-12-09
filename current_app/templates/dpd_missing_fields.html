@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Missing Information for DPD Labels{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+  <h1>Additional Information Required for DPD Label Generation</h1>
+  <form method="POST" action="{{ form_action_url }}">
+    {% if extra_hidden %}
+      {% for k, v in extra_hidden.items() %}
+        <input type="hidden" name="{{ k }}" value="{{ v }}">
+      {% endfor %}
+    {% endif %}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    {% for product, fields in missing_fields|groupby('asin') %}
+      <div class="product-section">
+        <div class="product-header">
+          {% set prod_image = get_product_image(product) %}
+          {% if prod_image %}
+            <img src="{{ prod_image }}" alt="{{ fields[0].product_title }}">
+          {% endif %}
+          <h2>{{ fields[0].product_title }}</h2>
+        </div>
+
+        {% for field in fields %}
+          <div class="missing-field">
+            <label>{{ field.prompt }}</label>
+
+            {% if field.field|lower == 'country' %}
+              <select name="{{ field.override_key }}" required>
+                {% for value, label in (country_choices or []) %}
+                  <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            {% else %}
+              <input type="text" name="{{ field.override_key }}" required>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+
+    <button type="submit" class="btn btn-primary">Submit Information</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .product-section {
+    border: 1px solid #ccc;
+    margin-bottom: 20px;
+    padding: 10px;
+    border-radius: 5px;
+  }
+  .product-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .product-header img {
+    max-height: 60px;
+    margin-right: 10px;
+  }
+  .missing-field {
+    margin-bottom: 10px;
+  }
+  label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 5px;
+  }
+  input[type="text"], select {
+    width: 100%;
+    padding: 5px;
+    box-sizing: border-box;
+  }
+</style>
+{% endblock %}

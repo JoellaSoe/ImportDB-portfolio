@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Manage Products for {{ stelling['StellingNaam'] }}{% endblock %}
+
+{% block extra_styles %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+  <h2>Manage Products for Stelling: {{ stelling['StellingNaam'] }}</h2>
+  <a href="{{ url_for('search') }}" class="btn btn-secondary mb-3">New Search</a>
+
+  <form method="POST">
+    {{ form.hidden_tag() }}
+
+    <!-- Add Products Select -->
+    <div class="mb-3">
+      <label for="add-products-select" class="form-label">Add Products to this Stelling</label>
+      {{ form.add_products(class="form-select", multiple=true, id="add-products-select") }}
+    </div>
+
+    <!-- Stickered Picker -->
+    <div class="mb-3">
+      <label class="form-label">Stickered</label>
+      <div>
+        {% for subfield in form.stickered %}
+          <div class="form-check form-check-inline">
+            {{ subfield(class="form-check-input") }}
+            {{ subfield.label(class="form-check-label") }}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Pallet size -->
+    <div class="mb-3">
+      <label class="form-label">Pallet size for added products</label>
+      <div class="d-flex gap-3">
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="size_mode" id="size_leave" value="leave" checked>
+          <label class="form-check-label" for="size_leave">Leave unchanged</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="size_mode" id="size_large" value="large">
+          <label class="form-check-label" for="size_large">Large (IsLarge=1)</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="size_mode" id="size_euro" value="euro">
+          <label class="form-check-label" for="size_euro">Euro (IsLarge=0)</label>
+        </div>
+      </div>
+    </div>
+
+    <button type="submit" name="submit_add" value="1" class="btn btn-primary">{{ form.submit_add.label }}</button>
+    <hr>
+
+    <!-- Remove Products Select -->
+    <div class="mb-3">
+      <label for="remove-products-select" class="form-label">Remove Products from this Stelling</label>
+      {{ form.remove_products(class="form-select", multiple=true, id="remove-products-select") }}
+    </div>
+
+    <button type="submit" name="submit_remove" value="1" class="btn btn-danger">{{ form.submit_remove.label }}</button>
+  </form>
+
+  <a href="{{ url_for('stelling_products', stelling_ids=[stelling['StellingId']]) }}" class="btn btn-secondary mt-3">Back to Stelling Page</a>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+$(function() {
+  // Close Select2 if clicking outside
+  $(document).on('mouseup', function (e) {
+    if ($('.select2-container--open').length &&
+        !$(e.target).closest('.select2-container, .select2-selection').length) {
+      $('select').select2('close');
+    }
+  });
+
+  $('#add-products-select').select2({
+    placeholder: 'Search for Products to Add',
+    ajax: {
+      url: "{{ url_for('search_products') }}",
+      dataType: 'json',
+      delay: 250,
+      data: params => ({ q: params.term, stelling_id: {{ stelling['StellingId'] }} }),
+      processResults: data => ({ results: data.results }),
+      cache: true
+    },
+    allowClear: true,
+    closeOnSelect: false
+  }).on('select2:select', function() {
+    $(this).select2('open');
+  });
+
+  $('#remove-products-select').select2({
+    placeholder: 'Select Products to Remove',
+    allowClear: true
+  });
+});
+</script>
+{% endblock %}

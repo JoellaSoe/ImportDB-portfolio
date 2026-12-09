@@ -1,0 +1,3624 @@
+{% extends "base.html" %}
+
+{% block title %}Container {{ upload.original_name }}{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <link href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+  <link href="https://cdn.datatables.net/buttons/3.1.2/css/buttons.bootstrap5.min.css" rel="stylesheet">
+  <link href="https://cdn.datatables.net/fixedheader/4.0.1/css/fixedHeader.bootstrap5.min.css" rel="stylesheet">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+
+{% endblock %}
+{% block extra_styles %}
+<style>
+  .dt-buttons .btn {
+    margin-right: .35rem;
+    color: #212529 !important;
+    background-color: #e9ecef;
+    border-color: #ced4da;
+  }
+
+  .dt-buttons .btn:hover {
+    color: #fff !important;
+    background-color: #6c757d;
+    border-color: #6c757d;
+  }
+
+  .dt-buttons .btn:focus,
+  .dt-buttons .btn:active {
+    color: #fff !important;
+    background-color: #5c636a;
+    border-color: #5c636a;
+    box-shadow: none;
+  }
+
+  td {
+    vertical-align: top;
+  }
+
+  .nowrap-cell {
+    white-space: nowrap;
+  }
+
+  .page-sticky-header {
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    background: #fff;
+    border-bottom: 1px solid #dee2e6;
+    padding: .25rem 0;
+  }
+
+  .page-sticky-header .d-flex {
+    flex-wrap: nowrap;
+  }
+
+  .table-scroll-wrap {
+    overflow-x: auto;
+    overflow-y: visible;
+    width: 100%;
+  }
+
+  #linesTable {
+    width: 100% !important;
+    min-width: 1700px;
+    font-size: 0.7rem;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  #linesTable th,
+  #linesTable td {
+    padding: 0.1rem 0.3rem !important;
+    font-size: 0.68rem;
+    line-height: 1;
+    box-sizing: border-box;
+    white-space: nowrap;
+  }
+
+  #linesTable thead,
+  #linesTable thead tr {
+    background: #fff !important;
+  }
+
+  #linesTable .cell-input,
+  #linesTable .form-control,
+  #linesTable .form-control-sm {
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 0.1rem 0.2rem !important;
+    font-size: 0.68rem !important;
+    line-height: 1.1 !important;
+    height: 1.7rem !important;
+  }
+
+  #linesTable th.col-title,
+  #linesTable td.col-title {
+    width: 260px !important;
+    max-width: 260px !important;
+  }
+
+  #linesTable td.col-title .truncate {
+    display: block;
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #linesTable th.col-modelnumber,
+  #linesTable td.col-modelnumber {
+    width: 90px !important;
+    max-width: 90px !important;
+  }
+
+  #linesTable th.col-pallet,
+  #linesTable td.col-pallet {
+    width: 70px !important;
+    max-width: 70px !important;
+  }
+
+  #linesTable th.product_ids,
+  #linesTable td.product_ids {
+    width: 105px !important;
+    max-width: 105px !important;
+  }
+
+  #linesTable th:nth-child(7),
+  #linesTable td:nth-child(7),
+  #linesTable th:nth-child(9),
+  #linesTable td:nth-child(9),
+  #linesTable th:nth-child(10),
+  #linesTable td:nth-child(10),
+  #linesTable th:nth-child(11),
+  #linesTable td:nth-child(11),
+  #linesTable th:nth-child(12),
+  #linesTable td:nth-child(12),
+  #linesTable th:nth-child(13),
+  #linesTable td:nth-child(13),
+  #linesTable th:nth-child(14),
+  #linesTable td:nth-child(14),
+  #linesTable th:nth-child(15),
+  #linesTable td:nth-child(15) {
+    width: 78px !important;
+    max-width: 78px !important;
+  }
+
+  #stagedLineHost .staged-grid {
+    display: grid;
+    grid-template-columns:
+      minmax(240px, 2fr)
+      minmax(70px, .8fr)
+      minmax(90px, .8fr)
+      minmax(95px, .9fr)
+      minmax(95px, .9fr)
+      minmax(70px, .7fr)
+      minmax(65px, .6fr)
+      minmax(70px, .7fr)
+      minmax(80px, .8fr)
+      minmax(65px, .6fr)
+      minmax(65px, .6fr)
+      minmax(75px, .7fr)
+      minmax(75px, .7fr)
+      minmax(70px, .6fr)
+      minmax(80px, .7fr)
+      minmax(120px, .9fr);
+    gap: .35rem;
+    align-items: start;
+  }
+
+  #stagedLineHost .staged-head {
+    font-size: .68rem;
+    font-weight: 600;
+    color: #6c757d;
+  }
+
+  #stagedLineHost .staged-total {
+    display: flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 0 .35rem;
+    border: 1px solid #ced4da;
+    border-radius: .25rem;
+    background: #f8f9fa;
+    white-space: nowrap;
+  }
+
+  #stagedLineHost .staged-actions {
+    display: flex;
+    gap: .35rem;
+    flex-wrap: wrap;
+  }
+
+  #stagedLineHost .staged-title {
+    min-height: 28px;
+    padding: .25rem .35rem;
+    border: 1px solid #ced4da;
+    border-radius: .25rem;
+    background: #f8f9fa;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  table.dataTable.fixedHeader-floating,
+  table.dataTable.fixedHeader-locked {
+    margin-top: 0 !important;
+    background: #fff;
+    width: auto !important;
+  }
+
+  table.dataTable.fixedHeader-floating thead th,
+  table.dataTable.fixedHeader-floating thead td,
+  table.dataTable.fixedHeader-locked thead th,
+  table.dataTable.fixedHeader-locked thead td {
+    box-sizing: border-box;
+    background: #fff !important;
+  }
+
+  #linesTable,
+  #linesTable th,
+  #linesTable td {
+    box-sizing: border-box;
+  }
+  #linesTable thead th,
+  table.dataTable.fixedHeader-floating thead th,
+  table.dataTable.fixedHeader-locked thead th {
+    background: #fff !important;
+    font-weight: 600;
+    border-bottom: 1px solid #dee2e6;
+    padding: 0.16rem 0.4rem !important;
+    font-size: 0.72rem !important;
+    line-height: 1.15 !important;
+    vertical-align: middle !important;
+    text-align: left !important;
+  }
+
+
+
+  /* FixedHeader cloned floating/locked header */
+  table.dataTable.fixedHeader-floating thead th,
+  table.dataTable.fixedHeader-locked thead th {
+    background: #fff !important;
+    font-weight: 600;
+    border-bottom: 1px solid #dee2e6;
+    padding: 0.08rem 0.3rem !important;
+    font-size: 0.66rem !important;
+    line-height: 1 !important;
+    vertical-align: middle !important;
+  }
+
+  #linesTable thead select.form-select,
+  table.dataTable.fixedHeader-floating thead select.form-select,
+  table.dataTable.fixedHeader-locked thead select.form-select {
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 0.05rem 1.2rem 0.05rem 0.18rem !important;
+    font-size: 0.64rem !important;
+    line-height: 1 !important;
+    height: 1.45rem !important;
+    vertical-align: middle !important;
+  }
+
+  /* Also force the cloned filter row cells themselves */
+  table.dataTable.fixedHeader-floating thead tr.dt-filter-row th,
+  table.dataTable.fixedHeader-locked thead tr.dt-filter-row th {
+    padding-top: 0.08rem !important;
+    padding-bottom: 0.08rem !important;
+  }
+
+  /* Prevent Bootstrap/default DataTables spacing from making clone taller */
+  table.dataTable.fixedHeader-floating thead th *,
+  table.dataTable.fixedHeader-locked thead th * {
+    box-sizing: border-box;
+  }
+
+  #linesTable thead th .dt-column-header,
+  table.dataTable.fixedHeader-floating thead th .dt-column-header,
+  table.dataTable.fixedHeader-locked thead th .dt-column-header {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 0.28rem;
+    width: 100%;
+    line-height: 1.15 !important;
+  }
+
+  #linesTable thead th .dt-column-title,
+  table.dataTable.fixedHeader-floating thead th .dt-column-title,
+  table.dataTable.fixedHeader-locked thead th .dt-column-title {
+    display: inline-block !important;
+    line-height: 1.15 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #linesTable thead th .dt-column-order,
+  table.dataTable.fixedHeader-floating thead th .dt-column-order,
+  table.dataTable.fixedHeader-locked thead th .dt-column-order {
+    display: inline-flex !important;
+    align-items: center !important;
+    margin: 0 !important;
+  }
+  .unsaved-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    z-index: 3000;
+    background: #212529;
+    color: #fff;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    padding: .65rem .85rem;
+  }
+
+  .unsaved-bar__inner {
+    display: flex;
+    align-items: center;
+    gap: .9rem;
+  }
+
+  .unsaved-bar__text {
+    font-size: .92rem;
+    white-space: nowrap;
+  }
+
+  .unsaved-bar__actions {
+    display: flex;
+    gap: .5rem;
+  }
+
+  .cell-dirty {
+    background-color: #fff3cd !important;
+  }
+
+  #palletSummaryBar {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: .4rem;
+    padding: .4rem .6rem;
+  }
+
+  #palletSummaryContent {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .2rem;
+  }
+
+  .pallet-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    background: #fff;
+    border: 1px solid #ced4da;
+    border-radius: 999px;
+    padding: .15rem .55rem;
+    white-space: nowrap;
+  }
+
+  .pallet-chip--total {
+    background: #212529;
+    color: #fff;
+    border-color: #212529;
+  }
+
+  #linesTable tbody tr.mix-parent-row td {
+    background: #f1f3f5 !important;
+    font-weight: 600;
+  }
+
+  #linesTable tbody tr.mix-child-row td:first-child {
+    padding-left: 1.4rem !important;
+  }
+
+  .mix-child-prefix {
+    color: #6c757d;
+    font-weight: 600;
+    margin-right: .3rem;
+  }
+</style>
+{% endblock %}
+<div class="container py-4">
+{% block content %}
+
+  <div class="page-sticky-header">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+      <div>
+        <h3 class="mb-0">| {{ upload.original_name }} |</h3>
+        <div class="text-muted">
+          {{ upload.upload_id }} · {{ upload.uploaded_at }} · {{ upload.uploaded_by or "onbekend" }}
+        </div>
+      </div>
+
+      <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="{{ url_for('container_import_ui') }}">Terug</a>
+        <a class="btn btn-outline-secondary" href="/container_import/{{ upload.upload_id }}">API JSON</a>
+        <a class="btn btn-outline-primary" href="/container_import/ui/{{ upload.upload_id }}/customs_summary">
+          Douaneoverzicht
+        </a>
+      </div>
+
+      <div class="d-flex gap-2 align-items-center">
+        <button id="btnPasteLine" type="button" class="btn btn-primary btn-sm">
+          + Regel plakken
+        </button>
+        <button id="btnCreateMix" type="button" class="btn btn-outline-primary btn-sm">
+          Mix maken
+        </button>
+        <div class="text-muted small" id="meta"></div>
+      </div>
+    </div>
+
+    <form id="statusForm"
+          method="post"
+          action="{{ url_for('container_import_update_status', upload_id=upload.upload_id) }}"
+          class="d-flex gap-2 align-items-center flex-wrap">
+
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      {% set ss = (upload.shipping_status or '')|trim|lower %}
+
+      <select class="form-select" name="shipping_status" style="max-width: 220px;">
+        <option value="not_shipped"    {% if ss == 'not_shipped' %}selected{% endif %}>Niet verzonden</option>
+        <option value="outbound"       {% if ss == 'outbound' %}selected{% endif %}>Onderweg</option>
+        <option value="arrived_global" {% if ss == 'arrived_global' %}selected{% endif %}>Aangekomen bij Global</option>
+      </select>
+
+      <button type="submit" class="btn btn-primary">Status bijwerken</button>
+      <div id="statusMsg"
+           class="d-none w-100 small"
+           role="status"
+           aria-live="polite"></div>
+    </form>
+
+    <form id="referenceNumberForm" class="d-flex gap-2 align-items-center flex-wrap mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="form-label mb-0 small text-muted" for="referenceNumberInput">Referentienummer</label>
+      <input id="referenceNumberInput"
+             class="form-control form-control-sm"
+             style="max-width: 260px;"
+             value="{{ upload.reference_number or '' }}"
+             placeholder="Voor labels, bijv. MF27">
+      <button type="submit" class="btn btn-outline-primary btn-sm">Referentie opslaan</button>
+      <span id="referenceNumberMsg" class="text-muted small"></span>
+    </form>
+  </div>
+
+  <div id="palletSummaryBar" class="mt-2 small">
+    <div class="fw-semibold">Palletoverzicht</div>
+    <div id="palletSummaryContent" class="text-muted">Laden...</div>
+  </div>
+
+  <div id="importNotice" class="alert d-none" role="alert"></div>
+
+  <div class="card shadow-sm border-0"></div>
+  <div id="stagedLineArea" class="mb-3 d-none">
+    <div class="card border-primary shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div>
+            <h6 class="mb-0">Geplakte regel nog niet toegevoegd</h6>
+            <div class="text-muted small">Controleer de regel en klik daarna op Toevoegen.</div>
+          </div>
+        </div>
+
+        <div id="stagedLineHost"></div>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="card shadow-sm border-0">
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+          <h5 class="mb-0">Geïmporteerde regels</h5>
+          <div class="text-muted small">
+            Zoek, sorteer, exporteer en verberg kolommen. Klik op “Kolommen tonen” om het overzicht aan te passen.
+          </div>
+        </div>
+      </div>
+
+      <div class="table-scroll-wrap">
+        <table id="linesTable" class="table table-striped table-hover nowrap" style="width:100%">
+          <thead>
+            <tr>
+              <th>Producttitel</th>
+              <th>Modelnummer</th>
+              <th>ASIN</th>
+              <th>SKU</th>
+              <th>FNSKU</th>
+              <th>Pallet</th>
+              <th>Stuks</th>
+              <th>Prijs per stuk €</th>
+              <th>Totaal</th>
+              <th>Dozen</th>
+              <th>Stuks per doos</th>
+              <th>Gewicht (g)</th>
+              <th>Totaal (kg)</th>
+              <th>Land</th>
+              <th>HS</th>
+              <th class="no-export">Geprint</th>
+              <th class="no-export">Printen</th>
+              <th class="no-export">Regel</th>
+              <th>Versie-ID</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+
+    </div>
+  </div>
+
+<div id="unsavedChangesBar" class="unsaved-bar d-none">
+  <div class="unsaved-bar__inner">
+    <div class="unsaved-bar__text">
+      Je hebt niet-opgeslagen wijzigingen.
+    </div>
+    <div class="unsaved-bar__actions">
+      <button type="button" id="btnSaveAllChanges" class="btn btn-success btn-sm">
+        Wijzigingen opslaan
+      </button>
+      <button type="button" id="btnCancelAllChanges" class="btn btn-outline-secondary btn-sm">
+        Annuleren
+      </button>
+    </div>
+  </div>
+</div>
+
+
+{% endblock %}
+</div>
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/container_stock_warning.js') }}"></script>
+  {{ super() }}
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.datatables.net/2.1.8/js/dataTables.min.js"></script>
+  <script src="https://cdn.datatables.net/2.1.8/js/dataTables.bootstrap5.min.js"></script>
+
+  <script src="https://cdn.datatables.net/buttons/3.1.2/js/dataTables.buttons.min.js"></script>
+  <script src="https://cdn.datatables.net/buttons/3.1.2/js/buttons.bootstrap5.min.js"></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdn.datatables.net/buttons/3.1.2/js/buttons.html5.min.js"></script>
+  <script src="https://cdn.datatables.net/buttons/3.1.2/js/buttons.print.min.js"></script>
+  <script src="https://cdn.datatables.net/buttons/3.1.2/js/buttons.colVis.min.js"></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+
+  <script src="https://cdn.datatables.net/fixedheader/4.0.1/js/dataTables.fixedHeader.min.js"></script>
+
+
+  <script>
+    const uploadId = {{ upload.upload_id|int }};
+
+    const uploadOriginalName = {{ (upload.original_name or '')|tojson }};
+    let uploadReferenceNumber = {{ (upload.reference_number or '')|tojson }};
+
+
+    const statusForm = document.getElementById('statusForm');
+    const statusMsg = document.getElementById('statusMsg');
+    const referenceNumberForm = document.getElementById('referenceNumberForm');
+    const referenceNumberInput = document.getElementById('referenceNumberInput');
+    const referenceNumberMsg = document.getElementById('referenceNumberMsg');
+
+    (function () {
+      const box = document.getElementById('importNotice');
+      if (!box) return;
+
+      const raw = sessionStorage.getItem('containerImportNotice');
+      if (!raw) return;
+
+      let data;
+      try { data = JSON.parse(raw); } catch { return; }
+
+      // Only show if it matches THIS upload page
+      const currentUploadId = {{ upload.upload_id|int }};
+      if (Number(data.upload_id) !== Number(currentUploadId)) return;
+
+      const missing = Array.isArray(data.missing_asins) ? data.missing_asins : [];
+      const skipped = Number(data.skipped_missing_productinfo || 0);
+
+      if (skipped > 0 || missing.length > 0) {
+        box.className = 'alert alert-warning';
+        box.innerHTML =
+          `<div class="fw-bold mb-1">Geïmporteerd met waarschuwingen</div>` +
+          `<div><b>${data.inserted}</b> regels geïmporteerd.</div>` +
+          (skipped ? `<div><b>${skipped}</b> regels overgeslagen omdat de ASIN niet in ProductInfo is gevonden.</div>` : '') +
+          (missing.length ? `<div class="mt-2"><div class="fw-bold">Ontbrekende ASIN’s:</div><pre class="mb-0">${missing.join("\n")}</pre></div>` : '');
+        box.classList.remove('d-none');
+      } else {
+        box.className = 'alert alert-success';
+        box.textContent = `${data.inserted} regels succesvol geïmporteerd.`;
+        box.classList.remove('d-none');
+      }
+
+      // Clear so it doesn't show forever
+      sessionStorage.removeItem('containerImportNotice');
+    })();
+
+    function showStatusMessage(message, className) {
+        statusMsg.replaceChildren();
+        statusMsg.textContent = message;
+        statusMsg.className = `${className} small w-100`;
+    }
+
+    function showUnprintedProducts(items) {
+        const products = Array.isArray(items) ? items : [];
+        statusMsg.replaceChildren();
+        statusMsg.className = 'alert alert-warning py-2 px-3 mb-0 w-100';
+
+        const heading = document.createElement('div');
+        heading.className = 'fw-bold';
+        heading.textContent = 'Status niet gewijzigd: nog niet alles is geprint.';
+        statusMsg.appendChild(heading);
+
+        const summary = document.createElement('div');
+        summary.className = 'mt-1';
+        summary.textContent = `${products.length} productregel${products.length === 1 ? '' : 's'} moet${products.length === 1 ? '' : 'en'} nog worden geprint:`;
+        statusMsg.appendChild(summary);
+
+        const list = document.createElement('ul');
+        list.className = 'mb-0 mt-2';
+        products.forEach(item => {
+            const entry = document.createElement('li');
+            const identifier = item.ASIN
+                || (item.idProductInfo ? `Product ${item.idProductInfo}` : `Regel ${item.line_id}`);
+            const title = String(item.ProductTitle || '').trim();
+            entry.textContent = title ? `${identifier} - ${title}` : identifier;
+            list.appendChild(entry);
+        });
+        statusMsg.appendChild(list);
+    }
+
+    statusForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showStatusMessage('Status bijwerken...', 'text-muted');
+
+        async function postStatus(forceMode) {
+            const fd = new FormData(statusForm);
+            if (forceMode) fd.append('force', forceMode);
+
+            const resp = await fetchWithContainerStockWarning(statusForm.action, {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin'
+            });
+
+            if (resp.stockWarningCancelled) return false;
+
+            const data = await resp.json().catch(() => null);
+            return { resp, data };
+        }
+
+        // First attempt (no force)
+        let { resp, data } = await postStatus(null);
+
+        if (resp.status === 409 && data?.code === "NOT_ALL_PRINTED") {
+            showUnprintedProducts(data.items);
+            return;
+        }
+
+        // Handle insufficient stock warning
+        if (resp.status === 409 && data?.code === "INSUFFICIENT_STOCK") {
+            const lines = (data.items || []).map(it => {
+            const title = it.ProductTitle ? ` — ${it.ProductTitle}` : '';
+            const have = (it.have === null || it.have === undefined) ? 'n.v.t.' : it.have;
+            return `• ${it.ASIN || it.idProductInfo}${title}\n  Benodigd: ${it.need} | Beschikbaar: ${have} (${it.bucket})`;
+            }).join('\n\n');
+
+            const msg =
+            `Onvoldoende voorraad voor deze statuswijziging:\n\n${lines}\n\n` +
+            `OK = resterende voorraad op 0 zetten en doorgaan\n` +
+            `Annuleren = stoppen`;
+
+            const proceed = window.confirm(msg);
+            if (!proceed) {
+            showStatusMessage("Geannuleerd.", "text-muted");
+            return;
+            }
+
+            // Retry with clamp
+            ({ resp, data } = await postStatus("clamp"));
+        }
+
+        if (!resp.ok || !data?.ok) {
+            showStatusMessage(data?.error || `Mislukt (HTTP ${resp.status})`, "text-danger");
+            return;
+        }
+
+        showStatusMessage(`Status bijgewerkt: ${({not_shipped:'Niet verzonden',outbound:'Onderweg',arrived_global:'Aangekomen bij Global'})[data.old_status] || data.old_status} → ${({not_shipped:'Niet verzonden',outbound:'Onderweg',arrived_global:'Aangekomen bij Global'})[data.new_status] || data.new_status}`, "text-success");
+    });
+
+    referenceNumberForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      referenceNumberMsg.textContent = 'Opslaan...';
+      referenceNumberMsg.className = 'text-muted small';
+
+      try {
+        const token = referenceNumberForm.querySelector('input[name="csrf_token"]')?.value || '';
+        const resp = await fetchWithContainerStockWarning(`/container_import/ui/${uploadId}/reference_number`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': token,
+          },
+          body: JSON.stringify({ reference_number: referenceNumberInput.value.trim() }),
+        });
+        if (resp.stockWarningCancelled) return false;
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok) {
+          referenceNumberMsg.textContent = data?.error || `Mislukt (HTTP ${resp.status})`;
+          referenceNumberMsg.className = 'text-danger small';
+          return;
+        }
+        uploadReferenceNumber = data.reference_number || '';
+        referenceNumberInput.value = uploadReferenceNumber;
+        referenceNumberMsg.textContent = 'Opgeslagen.';
+        referenceNumberMsg.className = 'text-success small';
+      } catch (err) {
+        referenceNumberMsg.textContent = err?.message || 'Opslaan mislukt.';
+        referenceNumberMsg.className = 'text-danger small';
+      }
+    });
+
+
+    function n(v) { return (v === null || v === undefined) ? '' : String(v); }
+
+    function eur(v, type) {
+      if (v === null || v === undefined || v === '') return '';
+
+      const num = Number(v);
+      if (!Number.isFinite(num)) return n(v); // keep original if it's not a number
+
+      // For sorting/filtering use the raw number, for display show € with 2 decimals
+      if (type === 'sort' || type === 'type' || type === 'filter') return num;
+
+      return `€ ${num.toFixed(2)}`;
+    }
+
+
+    async function loadLines() {
+      const resp = await fetchWithContainerStockWarning(`/container_import/${uploadId}`, { credentials: 'same-origin' });
+      if (resp.stockWarningCancelled) return false;
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'Container laden mislukt');
+      document.getElementById('meta').textContent = `${data.lines.length} regels`;
+      return data.lines;
+    }
+
+    $(async function () {
+      let rows = [];
+      try {
+        rows = await loadLines();
+      } catch (e) {
+        alert(e.message || String(e));
+        return;
+      }
+      function raw(v) {
+        return (v === null || v === undefined) ? '' : String(v);
+      }
+
+      function renderInput(field, opts = {}) {
+        return function (d, type, row) {
+          if (type === 'display') {
+            return inputCell(field, d, {
+              ...opts,
+              disabled: isFieldDisabled(row, field)
+            });
+          }
+          return raw(d);
+        };
+      }
+
+      function renderNumericInput(field, opts = {}) {
+        return function (d, type, row) {
+          if (type === 'display') {
+            return inputCell(field, d, {
+              ...opts,
+              inputmode: 'decimal',
+              type: 'text',
+              disabled: isFieldDisabled(row, field)
+            });
+          }
+
+          const num = Number(String(d ?? '').replace(',', '.'));
+          return Number.isFinite(num) ? num : -Infinity;
+        };
+      }
+
+      function renderInCartonInput(d, type, row) {
+        if (type !== 'display') {
+          const num = Number(String(d ?? '').replace(',', '.'));
+          return Number.isFinite(num) ? num : -Infinity;
+        }
+
+        if (row?.row_type === 'mix_parent') {
+          return '';
+        }
+
+        const overrideOn = Number(row?.in_carton_override || 0) === 1;
+        const disabled = isFieldDisabled(row, 'in_carton');
+        const checked = overrideOn ? 'checked' : '';
+        const disabledAttr = disabled ? 'disabled' : '';
+        const overrideValue = overrideOn ? '1' : '0';
+        const modeTitle = overrideOn
+          ? 'Wijzigingen gelden alleen voor deze containerregel'
+          : `Wijzigingen gelden voor deze regel en de standaardwaarde voor toekomstige regels van deze ASIN${row?.product_in_carton ? ` (momenteel ${row.product_in_carton})` : ''}`;
+
+        return `
+          <div class="d-flex align-items-center gap-1" title="${escAttr(modeTitle)}">
+            ${inputCell('in_carton_override', overrideValue, { type: 'hidden' })}
+            <input
+              class="form-check-input in-carton-override-toggle"
+              type="checkbox"
+              ${checked}
+              ${disabledAttr}
+              title="Alleen deze containerregel aanpassen; de standaardwaarde voor toekomstige regels behouden"
+            >
+            ${inputCell('in_carton', d, {
+              inputmode: 'decimal',
+              type: 'text',
+              disabled
+            })}
+          </div>
+        `;
+      }
+
+      function getExportField(tr, row, field) {
+        if (tr) {
+          const input = tr.querySelector(`.cell-input[data-field="${field}"]`);
+          if (input) return String(input.value ?? '').trim();
+        }
+
+        const value = row?.[field];
+        return value === null || value === undefined ? '' : String(value).trim();
+      }
+
+      function getExportNumber(tr, row, field) {
+        const raw = getExportField(tr, row, field);
+        if (raw === '') return NaN;
+
+        const num = Number(String(raw).replace(',', '.').trim());
+        return Number.isFinite(num) ? num : NaN;
+      }
+
+      function getExportXPallet(tr, row) {
+        const palletletter = getExportField(tr, row, 'palletletter');
+        if (palletletter) return palletletter;
+
+        const palletSummary = row?.pallet_summary;
+        return palletSummary === null || palletSummary === undefined ? '' : String(palletSummary).trim();
+      }
+
+      function getExportLabels(tr, row) {
+        if (row?.LABELS !== undefined && row?.LABELS !== null) return String(row.LABELS).trim();
+        if (row?.labels !== undefined && row?.labels !== null) return String(row.labels).trim();
+        return '';
+      }
+
+      function roundForExcel(num, decimals) {
+        const factor = Math.pow(10, decimals);
+        return Math.round(num * factor) / factor;
+      }
+
+      function updateStickyOffsets() {
+        const stickyHeader = document.querySelector('.page-sticky-header');
+        const root = document.documentElement;
+
+        if (!stickyHeader) {
+          root.style.setProperty('--page-sticky-offset', '0px');
+          return;
+        }
+
+        const stickyHeight = stickyHeader.offsetHeight || 0;
+        root.style.setProperty('--page-sticky-offset', `${stickyHeight}px`);
+
+        const firstHeadTh = document.querySelector('#linesTable thead tr:not(.dt-filter-row) th');
+        if (firstHeadTh) {
+          const h = Math.round(firstHeadTh.getBoundingClientRect().height);
+          if (h > 0) {
+            root.style.setProperty('--table-head-row-height', `${h}px`);
+          }
+        }
+      }
+
+      $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+        if (settings.nTable?.id !== 'linesTable') return true;
+
+        const searchValue = String(settings.oPreviousSearch?.search || '').trim().toLowerCase();
+        if (!searchValue) return true;
+
+        const api = new $.fn.dataTable.Api(settings);
+        const row = api.row(dataIndex).data();
+        if (!row) return true;
+
+        const matchesMixSku = value => String(value || '').toLowerCase().includes(searchValue);
+
+        if (row.row_type === 'mix_parent') {
+          return matchesMixSku(row.SKU) || matchesMixSku(row.mix_sku);
+        }
+
+        if (row.row_type === 'mix_child') {
+          return matchesMixSku(row.parent_mix_sku);
+        }
+
+        return true;
+      });
+
+
+      const table = new DataTable('#linesTable', {
+        language: containerTableDutch,
+        responsive: false,        // <-- stop child-row folding
+        autoWidth: false,
+        ordering: false,
+        columnDefs: [
+          { targets: 0, width: '260px' },              // Product title
+          { targets: 1, width: '90px' },               // Modelnumber
+          { targets: [2, 3, 4], width: '105px' },      // ASIN / SKU / FNSKU
+          { targets: 5, width: '70px' },               // Pallet
+          { targets: [6, 7, 8, 9, 10, 11, 12, 13, 14], width: '78px' }, // Items, Unit, Total, etc.
+          { targets: [15], width: '90px' },            // Printed
+          { targets: [16, 17], width: '150px' }        // Print / Row buttons
+        ],
+        pageLength: 50,
+        order: [],
+        dom: "<'row'<'col-12 col-lg-6'B><'col-12 col-lg-6'f>>" +
+            "<'row'<'col-12'tr>>" +
+            "<'row'<'col-12 col-lg-5'i><'col-12 col-lg-7'p>>",
+        buttons: [
+          { extend: 'colvis', className: 'btn btn-outline-secondary btn-sm', text: 'Kolommen tonen' },
+
+          {
+            extend: 'copyHtml5',
+            className: 'btn btn-outline-secondary btn-sm',
+            exportOptions: exportExportOptions()
+          },
+          {
+            extend: 'csvHtml5',
+            className: 'btn btn-outline-secondary btn-sm',
+            exportOptions: exportExportOptions()
+          },
+          {
+            text: 'Excel',
+            className: 'btn btn-outline-secondary btn-sm',
+            action: function () {
+              window.location.href = `/container_import/ui/${uploadId}/export_excel`;
+            }
+          },
+          {
+            extend: 'pdfHtml5',
+            className: 'btn btn-outline-secondary btn-sm',
+            exportOptions: exportExportOptions(),
+            orientation: 'landscape',
+            pageSize: 'A3',              // <-- biggest common win (try A3 first)
+            title: `Container #${uploadId}`,
+            customize: function (doc) {
+              // Smaller text
+              doc.defaultStyle.fontSize = 7;
+              doc.styles.tableHeader.fontSize = 8;
+
+              // Tight margins
+              doc.pageMargins = [10, 10, 10, 10];
+
+              // Make the table use all available width
+              const table = doc.content.find(c => c.table);
+              if (table) {
+                const colCount = table.table.body[0].length;
+                table.table.widths = Array(colCount).fill('*');
+              }
+
+              // Optional: reduce cell padding a bit
+              const layout = {
+                hLineWidth: () => 0.5,
+                vLineWidth: () => 0.5,
+                paddingLeft: () => 2,
+                paddingRight: () => 2,
+                paddingTop: () => 2,
+                paddingBottom: () => 2
+              };
+
+              if (table) table.layout = layout;
+            }
+          },
+          {
+            extend: 'print',
+            className: 'btn btn-outline-secondary btn-sm',
+            exportOptions: exportExportOptions()
+          }
+        ],
+
+        data: rows,
+        rowId: 'row_key',
+        createdRow: function (row, data) {
+          row.classList.toggle('mix-parent-row', data?.row_type === 'mix_parent');
+          row.classList.toggle('mix-child-row', data?.row_type === 'mix_child');
+        },
+        columns: [
+          {
+            data: 'ProductTitle',
+            className: 'col-title',
+            render: (d, type, row) => {
+              const full = raw(d);
+              if (type !== 'display') {
+                const parentMixSku = row?.row_type === 'mix_child' ? raw(row.parent_mix_sku) : '';
+                return parentMixSku ? `${full} ${parentMixSku}` : full;
+              }
+
+              if (row?.row_type === 'mix_parent') {
+                return `<span class="badge text-bg-secondary me-1">Mix</span>`;
+              }
+
+              const selector = row?.row_type === 'normal' && Number(row?.printed || 0) !== 1
+                ? `<input class="form-check-input me-1 mix-line-select" type="checkbox" data-lineid="${row.line_id}" title="Selecteren voor Mix">`
+                : '';
+              const prefix = row?.row_type === 'mix_child' ? `<span class="mix-child-prefix">↳</span>` : '';
+
+              // Tooltip shows full title on hover
+              return `${selector}${prefix}<span class="truncate" title="${escAttr(full)}">${n(full)}</span>`;
+            }
+          },
+          {
+            data: 'productcode',
+            className: 'col-modelnumber',
+            render: renderInput('productcode')
+          },
+
+          { data: 'ASIN',  className: 'product_ids', render: renderInput('ASIN') },
+          { data: 'SKU',   className: 'product_ids', render: renderInput('SKU') },
+          { data: 'FNSKU', className: 'product_ids', render: renderInput('FNSKU') },
+
+          {
+            data: 'pallet_summary',
+            className: 'col-pallet',
+            render: function (d, type, row) {
+              if (type === 'display') {
+                const val = row?.row_type === 'mix_parent' ? (row.pallet_summary || row.palletletter || '') : (d ?? '');
+                return inputCell('palletletter', val, { title: d ?? '' });
+              }
+              return raw(d ?? '');
+            }
+          },
+
+          { data: 'items',        render: renderNumericInput('items') },
+
+          {
+            data: 'unitprice_eur',
+            render: function (d, type) {
+              // you already had this mostly right; keep numeric for sort/filter, input for display
+              if (type === 'sort' || type === 'type' || type === 'filter') {
+                const num = Number(String(d ?? '').replace(',', '.'));
+                return Number.isFinite(num) ? num : -Infinity;
+              }
+              const num = Number(String(d ?? '').replace(',', '.'));
+              const formatted = Number.isFinite(num) ? num.toFixed(2) : '';
+              return inputCell('unitprice_eur', formatted, { inputmode: 'decimal', type: 'text' });
+            }
+          },
+
+          { data: 'total_price',  render: (d, type) => `<span class="nowrap-cell">${eur(d, type)}</span>` },
+
+          { data: 'cartons',      render: renderNumericInput('cartons') },
+          { data: 'in_carton',    render: renderInCartonInput },
+          { data: 'weight',       render: renderNumericInput('weight') },
+          {
+            data: 'total_weight',
+            render: function (d, type) {
+              if (type === 'display') {
+                const num = Number(String(d ?? '').replace(',', '.'));
+                const formatted = Number.isFinite(num) ? num.toFixed(2) : '';
+                return inputCell('total_weight', formatted, { inputmode: 'decimal', type: 'text' });
+              }
+
+              const num = Number(String(d ?? '').replace(',', '.'));
+              return Number.isFinite(num) ? num : -Infinity;
+            }
+          },
+
+          { data: 'country', render: renderInput('country') },
+          { data: 'hs_code', render: renderInput('hs_code') },
+
+          {
+            data: 'printed',
+            render: (d, type, row) => {
+              const v = Number(d) === 1;
+
+              if (type === 'sort' || type === 'type' || type === 'filter') return v ? 1 : 0;
+
+              if (row?.row_type === 'mix_child') {
+                return v ? `<span class="badge text-bg-success">Geprint via Mix</span>` : `<span class="badge text-bg-secondary">Onderdeel van Mix</span>`;
+              }
+
+              // If already printed/transferred: show disabled button
+              if (v) {
+                return `<button class="btn btn-sm btn-success" disabled title="Al overgeboekt">Geprint</button>`;
+              }
+
+              if (row?.row_type === 'mix_parent') {
+                return `<button class="btn btn-sm btn-outline-primary btn-mark-mix-printed" data-mixedid="${row.mixed_box_id}">Geprint</button>`;
+              }
+
+              // Not printed yet: show action button
+              return `<button class="btn btn-sm btn-outline-primary btn-mark-printed" data-lineid="${row.line_id}">Geprint</button>`;
+            }
+          },
+          {
+            data: null,
+            orderable: false,
+            searchable: false,
+            className: 'nowrap-cell',
+            render: (d, type, row) => {
+              if (row?.row_type === 'mix_child') return '';
+              const mixAttr = row?.row_type === 'mix_parent' ? `data-mixedid="${row.mixed_box_id}"` : `data-lineid="${row.line_id}"`;
+              return `
+                <div class="d-flex gap-1">
+                  <button class="btn btn-sm btn-success btn-print-4labels" ${mixAttr}>4</button>
+                  <button class="btn btn-sm btn-outline-success btn-print-frontpage" ${mixAttr}>Voorblad</button>
+                  <button class="btn btn-sm btn-success btn-print-labels" ${mixAttr}>Labels</button>
+                </div>
+              `;
+            }
+          },
+
+          {
+            data: null,
+            orderable: false,
+            searchable: false,
+            className: 'nowrap-cell',
+            render: (d, type, row) => {
+              if (row?.row_type === 'mix_child') return '';
+              if (row?.row_type === 'mix_parent') {
+                return `
+                  <div class="d-flex gap-1">
+                    <button class="btn btn-sm btn-outline-danger btn-delete-mix" data-mixedid="${row.mixed_box_id}">Verwijderen</button>
+                    <button class="btn btn-sm btn-outline-warning btn-revert-mix-printed" data-mixedid="${row.mixed_box_id}">Terug</button>
+                  </div>
+                `;
+              }
+              return `
+                <div class="d-flex gap-1">
+                  <button class="btn btn-sm btn-outline-danger btn-delete-line" data-lineid="${row.line_id}">Verwijderen</button>
+                  <button class="btn btn-sm btn-outline-warning btn-revert-printed" data-lineid="${row.line_id}">Terug</button>
+                </div>
+              `;
+            }
+          },
+          { data: 'version_id', render: renderInput('version_id') }
+        ]
+      });
+
+      function parsePalletPieces(value) {
+        const out = [];
+
+        const s = String(value ?? '').toUpperCase().trim();
+        if (!s) return out;
+
+        // Supports:
+        // G-2
+        // G(2)
+        // G:2
+        // G=2
+        // A(4) B(6)
+        // A-4 B-6
+        const re = /([A-Z])(?:\s*[-:=]?\s*(\d{1,6})|\s*\(\s*(\d{1,6})\s*\))?/g;
+
+        let m;
+        while ((m = re.exec(s)) !== null) {
+          const letter = m[1];
+          const cartonsRaw = m[2] || m[3] || '';
+          const cartons = cartonsRaw ? parseInt(cartonsRaw, 10) : null;
+
+          out.push({
+            letter,
+            cartons: Number.isFinite(cartons) ? cartons : null
+          });
+        }
+
+        return out;
+      }
+
+      function dozenPerPalletValue(palletValue, totalBoxesValue) {
+        const pieces = parsePalletPieces(palletValue);
+        const totalBoxes = parseInt(String(totalBoxesValue ?? '').trim(), 10);
+
+        if (pieces.length && pieces.every(piece => Number.isFinite(piece.cartons))) {
+          const distinctCounts = [...new Set(pieces.map(piece => piece.cartons))];
+          if (distinctCounts.length === 1) {
+            return String(distinctCounts[0]);
+          }
+          return pieces
+            .map(piece => `${piece.letter}: ${piece.cartons}`)
+            .join(', ');
+        }
+
+        const distinctLetters = new Set(pieces.map(piece => piece.letter)).size;
+        if (
+          distinctLetters > 0 &&
+          Number.isFinite(totalBoxes) &&
+          totalBoxes % distinctLetters === 0
+        ) {
+          return String(totalBoxes / distinctLetters);
+        }
+
+        return distinctLetters === 1 && Number.isFinite(totalBoxes)
+          ? String(totalBoxes)
+          : '';
+      }
+
+      function palletCartonMismatch(palletValue, cartonsValue) {
+        const pieces = parsePalletPieces(palletValue);
+        // Bare letters have no independent box count to compare.
+        if (!pieces.length || pieces.some(piece => piece.cartons === null)) return null;
+        const cartons = Number(String(cartonsValue ?? '').trim().replace(',', '.'));
+        if (!Number.isFinite(cartons) || cartons < 0) return null;
+        const palletCartons = pieces.reduce((total, piece) => total + piece.cartons, 0);
+        return palletCartons === cartons ? null : { palletCartons, cartons };
+      }
+
+      async function confirmPalletCartonCounts(tr, row) {
+        if (row?.row_type === 'mix_child') return true;
+        const mismatch = palletCartonMismatch(
+          getLiveRowValue(tr, row, 'palletletter'),
+          getLiveRowValue(tr, row, 'cartons')
+        );
+        if (!mismatch) return true;
+
+        return new Promise(resolve => {
+          const dialog = document.createElement('dialog');
+          dialog.style.cssText = 'max-width:560px;width:90%;border:0;border-radius:8px;padding:24px;box-shadow:0 8px 32px #0005';
+          const heading = document.createElement('h4');
+          heading.id = 'containerCartonWarningTitle';
+          heading.textContent = 'Aantal dozen komt niet overeen';
+          dialog.setAttribute('aria-labelledby', heading.id);
+          const details = document.createElement('p');
+          details.style.whiteSpace = 'pre-line';
+          details.textContent = `${row?.ASIN || row?.SKU || 'Deze regel'}\nPallet: ${mismatch.palletCartons} dozen in totaal\nDozen: ${mismatch.cartons}\n\nDeze aantallen worden onder andere op het voorblad gebruikt. Pas de aantallen aan, of sla bewust op met dit verschil.`;
+          const change = document.createElement('button');
+          change.type = 'button';
+          change.className = 'btn btn-secondary me-2';
+          change.textContent = 'Aantallen aanpassen';
+          const proceed = document.createElement('button');
+          proceed.type = 'button';
+          proceed.className = 'btn btn-warning';
+          proceed.textContent = 'Toch opslaan';
+          function finish(accepted) {
+            dialog.close();
+            dialog.remove();
+            if (!accepted) {
+              const field = tr?.querySelector('.cell-input[data-field="palletletter"]');
+              field?.focus();
+              field?.select();
+            }
+            resolve(accepted);
+          }
+          change.addEventListener('click', () => finish(false));
+          proceed.addEventListener('click', () => finish(true));
+          dialog.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
+          dialog.append(heading, details, change, proceed);
+          document.body.appendChild(dialog);
+          dialog.showModal();
+        });
+      }
+
+      function getLiveRowValue(tr, row, field) {
+        if (tr) {
+          const input = tr.querySelector(`.cell-input[data-field="${field}"]`);
+          if (input) return String(input.value ?? '').trim();
+        }
+
+        const val = row?.[field];
+        return val === null || val === undefined ? '' : String(val).trim();
+      }
+
+      function buildPalletSummary() {
+        const totalsByLetter = {};
+        let distinctLetters = 0;
+
+        table.rows({ search: 'applied' }).every(function () {
+          const row = this.data();
+          const tr = this.node();
+
+          const palletValue =
+            getLiveRowValue(tr, row, 'palletletter') ||
+            String(row?.pallet_summary ?? '').trim();
+
+          const cartonsValue = getLiveRowValue(tr, row, 'cartons');
+          const cartonsNum = parseInt(cartonsValue, 10);
+
+          const parsed = parsePalletPieces(palletValue);
+          if (!parsed.length) return;
+
+          parsed.forEach(piece => {
+            const key = piece.letter;
+            if (!totalsByLetter[key]) totalsByLetter[key] = 0;
+
+            // Prefer cartons encoded in pallet field itself: G-2 / G(2)
+            if (Number.isFinite(piece.cartons)) {
+              totalsByLetter[key] += piece.cartons;
+              return;
+            }
+
+            // Fallback: if pallet field is just "G", use row cartons column
+            if (Number.isFinite(cartonsNum)) {
+              totalsByLetter[key] += cartonsNum;
+            }
+          });
+        });
+
+        const letters = Object.keys(totalsByLetter).sort();
+
+        distinctLetters = letters.length;
+
+        return {
+          distinctLetters,
+          totalsByLetter,
+          letters
+        };
+      }
+
+      function renderPalletSummary() {
+        const host = document.getElementById('palletSummaryContent');
+        if (!host) return;
+
+        const summary = buildPalletSummary();
+
+        if (!summary.letters.length) {
+          host.innerHTML = `<span class="text-muted">Geen palletletters gevonden.</span>`;
+          return;
+        }
+
+        const totalBoxes = summary.letters.reduce((sum, letter) => {
+          return sum + (Number(summary.totalsByLetter[letter]) || 0);
+        }, 0);
+
+        const chips = [];
+
+        chips.push(`
+          <span class="pallet-chip pallet-chip--total">
+            Pallets: ${summary.distinctLetters}
+          </span>
+        `);
+
+        chips.push(`
+          <span class="pallet-chip pallet-chip--total">
+            Dozen: ${totalBoxes}
+          </span>
+        `);
+
+        summary.letters.forEach(letter => {
+          chips.push(`
+            <span class="pallet-chip">
+              ${letter}: ${summary.totalsByLetter[letter]} dozen
+            </span>
+          `);
+        });
+
+        host.innerHTML = chips.join('');
+      }
+
+      const unsavedBar = document.getElementById('unsavedChangesBar');
+      const btnSaveAllChanges = document.getElementById('btnSaveAllChanges');
+      const btnCancelAllChanges = document.getElementById('btnCancelAllChanges');
+
+      function getAllDirtyInputs() {
+        return Array.from(document.querySelectorAll('#linesTable tbody .cell-input')).filter(el => {
+          const orig = String(el.getAttribute('data-orig') ?? '');
+          const now = String(el.value ?? '');
+          return orig !== now;
+        });
+      }
+
+      function rowHasDirtyInputs(tr) {
+        if (!tr) return false;
+        return Array.from(tr.querySelectorAll('.cell-input')).some(el => {
+          const orig = String(el.getAttribute('data-orig') ?? '');
+          const now = String(el.value ?? '');
+          return orig !== now;
+        });
+      }
+
+      function updateDirtyStyles() {
+        document.querySelectorAll('#linesTable tbody .cell-input').forEach(el => {
+          const orig = String(el.getAttribute('data-orig') ?? '');
+          const now = String(el.value ?? '');
+          el.classList.toggle('cell-dirty', orig !== now);
+        });
+      }
+
+      function hasUnsavedChanges() {
+        return getAllDirtyInputs().length > 0;
+      }
+
+      function updateUnsavedChangesUI() {
+        updateDirtyStyles();
+
+        if (hasUnsavedChanges()) {
+          unsavedBar?.classList.remove('d-none');
+        } else {
+          unsavedBar?.classList.add('d-none');
+        }
+      }
+
+      async function saveSingleDirtyRow(tr) {
+        if (!tr || !rowHasDirtyInputs(tr)) return;
+
+        const rowApi = table.row(tr);
+        const current = rowApi.data();
+        if (!current) return;
+
+        const payload = {};
+        tr.querySelectorAll('.cell-input').forEach(el => {
+          const field = el.getAttribute('data-field');
+
+          if (field === 'country') {
+            normalizeCountryInput(el);
+          }
+
+          const orig = String(el.getAttribute('data-orig') ?? '');
+          const now = String(el.value ?? '');
+          if (orig !== now) {
+            payload[field] = now;
+          }
+        });
+
+        if (Object.keys(payload).length === 0) return;
+
+        if (!await confirmPalletCartonCounts(tr, current)) return false;
+
+        const isMixParent = current.row_type === 'mix_parent';
+        const url = isMixParent
+          ? `/container_import/ui/${uploadId}/mixed_boxes/${current.mixed_box_id}`
+          : `/container_import/ui/${uploadId}/lines/${current.line_id}`;
+
+        const resp = await fetchWithContainerStockWarning(url, {
+          stockWarningTarget: tr,
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken,
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (resp.stockWarningCancelled) return false;
+
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data?.ok) {
+          throw new Error(data?.error || `Opslaan mislukt voor regel ${current.line_id} (HTTP ${resp.status})`);
+        }
+
+        if (isMixParent) {
+          if (data?.lines) {
+            reloadTableRows(data.lines);
+          } else {
+            await refreshAllRows();
+          }
+          return;
+        }
+
+        let updated = data.line || current;
+
+        try {
+          const resp2 = await fetchWithContainerStockWarning(`/container_import/${uploadId}`, { credentials: 'same-origin' });
+          const data2 = await resp2.json();
+          if (resp2.ok && data2?.ok) {
+            const fresh = (data2.lines || []).find(x => Number(x.line_id) === Number(current.line_id));
+            if (fresh) updated = fresh;
+          }
+        } catch (e) {
+          // ignore refresh failure, use returned line
+        }
+
+        rowApi.data(updated).invalidate();
+      }
+
+      function reloadTableRows(nextRows) {
+        rows = nextRows || [];
+        table.clear();
+        table.rows.add(rows);
+        table.draw(false);
+        document.getElementById('meta').textContent = `${table.rows().count()} regels`;
+        renderPalletSummary();
+        updateUnsavedChangesUI();
+      }
+
+      async function refreshAllRows() {
+        const nextRows = await loadLines();
+        reloadTableRows(nextRows);
+        return nextRows;
+      }
+
+      async function saveAllDirtyRows() {
+        const dirtyRows = Array.from(document.querySelectorAll('#linesTable tbody tr')).filter(tr => rowHasDirtyInputs(tr));
+
+        for (const tr of dirtyRows) {
+          if (await saveSingleDirtyRow(tr) === false) return;
+        }
+
+        table.draw(false);
+        updateUnsavedChangesUI();
+      }
+
+      function revertAllDirtyRows() {
+        document.querySelectorAll('#linesTable tbody .cell-input').forEach(el => {
+          const orig = String(el.getAttribute('data-orig') ?? '');
+          el.value = orig;
+        });
+
+        updateUnsavedChangesUI();
+      }
+
+      $('#linesTable tbody').on('input', '.cell-input', function () {
+        updateUnsavedChangesUI();
+      });
+
+      $('#linesTable tbody').on('change', '.cell-input', function () {
+        updateUnsavedChangesUI();
+      });
+
+      $('#linesTable tbody').on('change', '.in-carton-override-toggle', function () {
+        const tr = this.closest('tr');
+        const row = table.row(tr).data() || {};
+        const hidden = tr?.querySelector('.cell-input[data-field="in_carton_override"]');
+        const inCartonInput = tr?.querySelector('.cell-input[data-field="in_carton"]');
+
+        if (hidden) {
+          hidden.value = this.checked ? '1' : '0';
+        }
+
+        if (inCartonInput) {
+          if (this.checked) {
+            const rowValue = row.row_in_carton ?? row.in_carton ?? '';
+            inCartonInput.value = rowValue === null || rowValue === undefined ? '' : String(rowValue);
+            if (inCartonInput.value !== '') {
+              inCartonInput.setAttribute('data-orig', '');
+            }
+          } else {
+            const productValue = row.product_in_carton ?? '';
+            inCartonInput.value = productValue === null || productValue === undefined ? '' : String(productValue);
+          }
+        }
+
+        updateUnsavedChangesUI();
+      });
+
+      btnSaveAllChanges?.addEventListener('click', async function () {
+        try {
+          btnSaveAllChanges.disabled = true;
+          btnCancelAllChanges.disabled = true;
+
+          await saveAllDirtyRows();
+        } catch (e) {
+          alert(e.message || String(e));
+        } finally {
+          btnSaveAllChanges.disabled = false;
+          btnCancelAllChanges.disabled = false;
+          updateUnsavedChangesUI();
+        }
+      });
+
+      btnCancelAllChanges?.addEventListener('click', function () {
+        const ok = window.confirm('Alle niet-opgeslagen wijzigingen op deze pagina verwijderen?');
+        if (!ok) return;
+
+        revertAllDirtyRows();
+      });
+
+      window.addEventListener('beforeunload', function (e) {
+        if (!hasUnsavedChanges()) return;
+
+        e.preventDefault();
+        e.returnValue = '';
+      });
+
+      function getExportValue(tr, row, field, fallbacks = []) {
+        if (tr) {
+          const input = tr.querySelector(`.cell-input[data-field="${field}"]`);
+          if (input) {
+            return String(input.value ?? '').trim();
+          }
+        }
+
+        for (const key of [field, ...fallbacks]) {
+          if (row && row[key] !== undefined && row[key] !== null) {
+            return String(row[key]).trim();
+          }
+        }
+
+        return '';
+      }
+
+      function parseExportNumber(v) {
+        if (v === null || v === undefined) return NaN;
+        const s = String(v).trim().replace(',', '.');
+        if (s === '') return NaN;
+        const num = Number(s);
+        return Number.isFinite(num) ? num : NaN;
+      }
+
+      function roundForExcel(num, decimals) {
+        const factor = Math.pow(10, decimals);
+        return Math.round(num * factor) / factor;
+      }
+
+      function syncFixedHeader() {
+        requestAnimationFrame(() => {
+          table.columns.adjust();
+
+          if (fixedHeader && typeof fixedHeader.adjust === 'function') {
+            fixedHeader.adjust();
+          }
+        });
+      }
+
+      const stickyHeaderEl = document.querySelector('.page-sticky-header');
+      const fixedHeaderOffset = stickyHeaderEl ? stickyHeaderEl.offsetHeight : 0;
+
+      const fixedHeader = new $.fn.dataTable.FixedHeader(table, {
+        header: true,
+        headerOffset: fixedHeaderOffset
+      });
+
+      syncFixedHeader();
+      setTimeout(syncFixedHeader, 0);
+      setTimeout(syncFixedHeader, 100);
+
+      window.addEventListener('resize', function () {
+        const stickyHeaderEl = document.querySelector('.page-sticky-header');
+        const offset = stickyHeaderEl ? stickyHeaderEl.offsetHeight : 0;
+        fixedHeader.headerOffset(offset);
+        syncFixedHeader();
+      });
+
+      requestAnimationFrame(() => {
+        table.columns.adjust();
+      });
+
+      $('#linesTable thead').on('click mousedown', 'tr.dt-filter-row th, tr.dt-filter-row select', function (e) {
+        e.stopPropagation();
+      });
+
+
+      let printedQueue = Promise.resolve();
+      let printedQueueCount = 0;
+
+      function setPrintedQueueStatus() {
+        const meta = document.getElementById('meta');
+        if (!meta) return;
+
+        const baseCount = `${table.rows().count()} regels`;
+        if (printedQueueCount > 0) {
+          meta.textContent = `${baseCount} · ${printedQueueCount} printwijzigingen in de wachtrij`;
+        } else {
+          meta.textContent = baseCount;
+        }
+      }
+
+      function enqueuePrintedJob(job) {
+        printedQueueCount++;
+        setPrintedQueueStatus();
+
+        const run = printedQueue.then(async () => {
+          try {
+            return await job();
+          } finally {
+            printedQueueCount = Math.max(0, printedQueueCount - 1);
+            setPrintedQueueStatus();
+          }
+        });
+
+        // Keep queue alive even if one job fails
+        printedQueue = run.catch(() => {});
+        return run;
+      }
+
+      function setPrintedButtonState(btn, state, text) {
+        if (!btn) return;
+
+        if (state === 'queued') {
+          btn.disabled = true;
+          btn.classList.remove('btn-outline-primary');
+          btn.classList.add('btn-secondary');
+          btn.textContent = text || 'In wachtrij';
+          return;
+        }
+
+        if (state === 'working') {
+          btn.disabled = true;
+          btn.classList.remove('btn-outline-primary');
+          btn.classList.remove('btn-secondary');
+          btn.classList.add('btn-warning');
+          btn.textContent = text || 'Bezig...';
+          return;
+        }
+
+        if (state === 'done') {
+          btn.disabled = true;
+          btn.classList.remove('btn-outline-primary', 'btn-secondary', 'btn-warning');
+          btn.classList.add('btn-success');
+          btn.textContent = text || 'Geprint';
+          return;
+        }
+
+        // reset
+        btn.disabled = false;
+        btn.classList.remove('btn-secondary', 'btn-warning', 'btn-success');
+        btn.classList.add('btn-outline-primary');
+        btn.textContent = text || 'Geprint';
+      }
+
+      async function fetchFreshLine(lineId) {
+        const resp = await fetchWithContainerStockWarning(`/container_import/${uploadId}`, {
+          credentials: 'same-origin'
+        });
+
+        if (resp.stockWarningCancelled) return false;
+
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data?.ok) {
+          throw new Error(data?.error || `Vernieuwen mislukt (HTTP ${resp.status})`);
+        }
+
+        const fresh = (data.lines || []).find(x => Number(x.line_id) === Number(lineId));
+        if (!fresh) {
+          throw new Error(`Regel ${lineId} niet gevonden na het bijwerken.`);
+        }
+        return fresh;
+      }
+
+      document.getElementById('btnCreateMix')?.addEventListener('click', async function () {
+        if (hasUnsavedChanges()) {
+          alert('Sla je wijzigingen op of annuleer ze voordat je een Mix maakt.');
+          return;
+        }
+
+        const selected = Array.from(document.querySelectorAll('.mix-line-select:checked'))
+          .map(el => Number(el.dataset.lineid))
+          .filter(Number.isFinite);
+
+        if (selected.length < 2) {
+          alert('Selecteer minimaal twee losse, niet-geprinte regels voor de Mix.');
+          return;
+        }
+
+        const mixSku = window.prompt('SKU voor de gemengde doos:');
+        if (mixSku === null) return;
+        const cleanSku = mixSku.trim();
+        if (!cleanSku) {
+          alert('Een SKU voor de gemengde doos is verplicht.');
+          return;
+        }
+
+        const pallet = window.prompt('Palletletter voor deze Mix (bijvoorbeeld J):', '');
+        if (pallet === null) return;
+
+        const cartonsRaw = window.prompt('Hoeveel identieke gemengde dozen?', '1');
+        if (cartonsRaw === null) return;
+        const cartons = parseInt(String(cartonsRaw).trim(), 10);
+        if (!Number.isFinite(cartons) || cartons < 1) {
+          alert('Het aantal dozen moet minimaal 1 zijn.');
+          return;
+        }
+
+        const resp = await fetchWithContainerStockWarning(`/container_import/ui/${uploadId}/mixed_boxes`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken,
+          },
+          body: JSON.stringify({
+            line_ids: selected,
+            mix_sku: cleanSku,
+            palletletter: pallet.trim(),
+            cartons,
+          }),
+        });
+
+        if (resp.stockWarningCancelled) return false;
+
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data?.ok) {
+          alert(data?.error || `Mix maken mislukt (HTTP ${resp.status})`);
+          return;
+        }
+
+        reloadTableRows(data.lines || await loadLines());
+      });
+
+      // --- Excel-like filters (dropdown per column) ---
+      const COL_FILTER_STATE = {}; // { [colIndex]: "chosenValue" }
+
+      $('#linesTable tbody').on('click', '.btn-mark-printed', function () {
+        const btn = this;
+        const tr = $(btn).closest('tr')[0];
+        const rowApi = table.row(tr);
+        const row = rowApi.data();
+        if (!row) return;
+
+        // Prevent double click on same row
+        if (btn.dataset.busy === '1') return;
+        btn.dataset.busy = '1';
+        setPrintedButtonState(btn, 'queued', 'In wachtrij');
+
+        enqueuePrintedJob(async () => {
+          const currentTr = table.row(function (idx, data) {
+            return Number(data.line_id) === Number(row.line_id);
+          }).node();
+
+          const liveTr = currentTr || tr;
+          const liveRowApi = table.row(liveTr);
+          const liveRow = liveRowApi.data() || row;
+
+          setPrintedButtonState(btn, 'working', 'Bezig...');
+
+          // Prefer current live value in Items input
+          const itemsEl = liveTr?.querySelector('.cell-input[data-field="items"]');
+          let amountRaw = itemsEl ? itemsEl.value : (liveRow.items ?? '');
+          amountRaw = String(amountRaw ?? '').trim();
+
+          let amount = parseInt(amountRaw, 10);
+          if (!Number.isFinite(amount) || amount < 1) {
+            const entered = prompt('Hoeveel stuks als geprint overboeken?', amountRaw || '1');
+            if (entered === null) {
+              setPrintedButtonState(btn, '', 'Geprint');
+              btn.dataset.busy = '0';
+              return;
+            }
+            amount = parseInt(String(entered).trim(), 10);
+            if (!Number.isFinite(amount) || amount < 1) {
+              setPrintedButtonState(btn, '', 'Geprint');
+              btn.dataset.busy = '0';
+              alert('Ongeldig aantal (moet minimaal 1 zijn).');
+              return;
+            }
+          }
+
+          async function postTransfer(forceMode) {
+            const url = `/container_import/ui/${uploadId}/lines/${liveRow.line_id}/transfer`;
+            const payload = { amount: amount };
+            if (forceMode) payload.force = forceMode;
+
+            const resp = await fetchWithContainerStockWarning(url, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+              },
+              body: JSON.stringify(payload),
+            });
+
+            if (resp.stockWarningCancelled) return false;
+
+            const data = await resp.json().catch(() => null);
+            return { resp, data };
+          }
+
+          let { resp, data } = await postTransfer(null);
+
+          if (resp.status === 409 && data?.code === "INSUFFICIENT_STOCK") {
+            alert(
+              `De gereserveerde USA-voorraad klopt niet.\n\n` +
+              `Benodigd: ${data.need}\nGereserveerd: ${data.have}\n\n` +
+              `De regel is niet als geprint gemarkeerd.`
+            );
+            setPrintedButtonState(btn, '', 'Geprint');
+            btn.dataset.busy = '0';
+            return;
+          }
+
+          if (!resp.ok || !data?.ok) {
+            setPrintedButtonState(btn, '', 'Geprint');
+            btn.dataset.busy = '0';
+            alert(data?.error || `Overboeken mislukt (HTTP ${resp.status})`);
+            return;
+          }
+
+          // IMPORTANT: verify from backend before declaring success
+          let fresh;
+          try {
+            fresh = await fetchFreshLine(liveRow.line_id);
+          } catch (e) {
+            setPrintedButtonState(btn, '', 'Geprint');
+            btn.dataset.busy = '0';
+            alert(`De overboeking kan zijn uitgevoerd, maar het vernieuwen van de regel is mislukt:\n${e.message || String(e)}`);
+            return;
+          }
+
+          if (Number(fresh.printed) !== 1) {
+            setPrintedButtonState(btn, '', 'Geprint');
+            btn.dataset.busy = '0';
+            alert('De regel is niet als geprint bevestigd. Probeer het opnieuw.');
+            return;
+          }
+
+          liveRowApi.data(fresh).invalidate();
+          table.draw(false);
+          updateUnsavedChangesUI();
+
+          const newBtn = table.row(function (idx, data) {
+            return Number(data.line_id) === Number(fresh.line_id);
+          }).node()?.querySelector('.btn-mark-printed');
+
+          if (newBtn) {
+            setPrintedButtonState(newBtn, 'done', 'Geprint');
+            newBtn.dataset.busy = '1';
+          }
+        }).catch((e) => {
+          setPrintedButtonState(btn, '', 'Geprint');
+          btn.dataset.busy = '0';
+          alert(e.message || String(e));
+        });
+      });
+
+      $('#linesTable tbody').on('click', '.btn-mark-mix-printed', function () {
+        const btn = this;
+        const tr = $(btn).closest('tr')[0];
+        const row = table.row(tr).data();
+        if (!row || !row.mixed_box_id) return;
+        if (btn.dataset.busy === '1') return;
+
+        btn.dataset.busy = '1';
+        setPrintedButtonState(btn, 'queued', 'In wachtrij');
+
+        enqueuePrintedJob(async () => {
+          setPrintedButtonState(btn, 'working', 'Bezig...');
+
+          async function postTransfer(forceMode) {
+            const payload = {};
+            if (forceMode) payload.force = forceMode;
+            const resp = await fetchWithContainerStockWarning(`/container_import/ui/${uploadId}/mixed_boxes/${row.mixed_box_id}/transfer`, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+              },
+              body: JSON.stringify(payload),
+            });
+            if (resp.stockWarningCancelled) return false;
+            const data = await resp.json().catch(() => null);
+            return { resp, data };
+          }
+
+          let { resp, data } = await postTransfer(null);
+          if (resp.status === 409 && data?.code === 'INSUFFICIENT_STOCK') {
+            const lines = (data.items || []).map(it => {
+              const have = (it.have === null || it.have === undefined) ? 'n.v.t.' : it.have;
+              return `${it.ASIN || it.idProductInfo}: need ${it.need}, have ${have}`;
+            }).join('\n');
+            alert(`De gereserveerde USA-voorraad voor deze Mix klopt niet:\n\n${lines}\n\nDe Mix is niet als geprint gemarkeerd.`);
+            setPrintedButtonState(btn, '', 'Geprint');
+            btn.dataset.busy = '0';
+            return;
+          }
+
+          if (!resp.ok || !data?.ok) {
+            setPrintedButtonState(btn, '', 'Geprint');
+            btn.dataset.busy = '0';
+            alert(data?.error || `Mix overboeken mislukt (HTTP ${resp.status})`);
+            return;
+          }
+
+          await refreshAllRows();
+        }).catch((e) => {
+          setPrintedButtonState(btn, '', 'Geprint');
+          btn.dataset.busy = '0';
+          alert(e.message || String(e));
+        });
+      });
+
+
+
+      (function addHeaderFilters() {
+        const SELECT_CLASS = 'dt-col-filter';
+
+        function getThead() {
+          return document.querySelector('#linesTable thead');
+        }
+
+        function ensureFilterRow() {
+          const thead = getThead();
+          if (!thead) return null;
+
+          const headerRow = thead.querySelector('tr');
+          if (!headerRow) return null;
+
+          // If it already exists in the CURRENT header, keep it
+          let filterRow = thead.querySelector('tr.dt-filter-row');
+          if (filterRow) return filterRow;
+
+          filterRow = headerRow.cloneNode(true);
+          filterRow.classList.add('dt-filter-row');
+
+          const headerThs = headerRow.querySelectorAll('th');
+          const ths = filterRow.querySelectorAll('th');
+
+          ths.forEach((th, i) => {
+            // kill sorting behavior on filter row cells
+            th.removeAttribute('aria-sort');
+            th.removeAttribute('tabindex');
+            th.classList.remove('dt-orderable-asc', 'dt-orderable-desc', 'dt-ordering-asc', 'dt-ordering-desc');
+            th.dataset.dtOrder = 'disable';
+
+            if (headerThs[i]?.classList.contains('no-export')) {
+              th.innerHTML = '';
+              return;
+            }
+
+            th.innerHTML = `
+              <select class="form-select form-select-sm ${SELECT_CLASS}" data-col="${i}">
+                <option value="">Alle</option>
+              </select>
+            `;
+          });
+
+          thead.appendChild(filterRow);
+          return filterRow;
+        }
+
+        function populateAndBind(filterRow) {
+          if (!filterRow) return;
+
+          const ths = filterRow.querySelectorAll('th');
+
+          table.columns().every(function (i) {
+            const sel = ths[i]?.querySelector(`select.${SELECT_CLASS}[data-col="${i}"]`);
+            if (!sel) return;
+
+            // Save currently selected (from state, not from DOM!)
+            const wanted = (COL_FILTER_STATE[i] ?? '');
+
+            // Rebuild options (keep "All")
+            while (sel.options.length > 1) sel.remove(1);
+
+            // Fill uniques from column data
+            const vals = new Set();
+            if (i === 5) {
+              table.rows().every(function () {
+                const row = this.data();
+                parsePalletPieces(row.pallet_summary || row.palletletter || '').forEach(piece => vals.add(piece.letter));
+              });
+            } else {
+              this.data().each(v => {
+                const s = raw(v).trim();
+                if (s) vals.add(s);
+              });
+            }
+
+            Array.from(vals).sort((a, b) => a.localeCompare(b)).forEach(v => {
+              const opt = document.createElement('option');
+              opt.value = v;
+              opt.textContent = v;
+              sel.appendChild(opt);
+            });
+
+            // Restore selection from state (this is the key)
+            const exists = Array.from(sel.options).some(o => o.value === wanted);
+            sel.value = exists ? wanted : '';
+            if (!exists) COL_FILTER_STATE[i] = '';
+
+            // Bind once per element (new elements appear after draw)
+            if (sel._dtBound) return;
+            sel._dtBound = true;
+
+            sel.addEventListener('mousedown', (e) => {
+              e.stopPropagation();
+            });
+
+            sel.addEventListener('click', (e) => {
+              e.stopPropagation();
+            });
+
+            sel.addEventListener('change', () => {
+              const v = sel.value ?? '';
+
+              COL_FILTER_STATE[i] = v;
+
+              if (v === '') {
+                table.column(i).search('').draw();
+                return;
+              }
+
+              if (i === 5) {
+                table.column(i).search((searchValue, row) =>
+                  parsePalletPieces(row.pallet_summary || row.palletletter || searchValue)
+                    .some(piece => piece.letter === v)
+                ).draw();
+                return;
+              }
+
+              const esc = v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              table.column(i).search(`^${esc}$`, true, false).draw();
+            });
+          });
+        }
+
+        // Initial inject + populate
+        populateAndBind(ensureFilterRow());
+        syncFixedHeader();
+
+        // Re-inject after redraws
+        table.on('draw', () => {
+          populateAndBind(ensureFilterRow());
+          syncFixedHeader();
+        });
+
+        // Also when using colvis button
+        table.on('column-visibility', () => {
+          populateAndBind(ensureFilterRow());
+          syncFixedHeader();
+        });
+      })();
+
+
+
+
+      function exportExportOptions() {
+        return {
+          columns: ':visible:not(.no-export)',
+          modifier: { page: 'all' },
+          format: {
+            body: function (data, row, col, node) {
+
+              // 1) Prefer the real DOM node (best for current <input> values)
+              if (node && node.querySelector) {
+                const el = node.querySelector('input, textarea, select');
+                if (el) return (el.value ?? '').toString().trim();
+
+                // Otherwise export plain text from the node
+                return (node.textContent ?? '').toString().trim();
+              }
+
+              // 2) If node is missing, fall back to the "data" string (HTML/text)
+              if (data === null || data === undefined) return '';
+
+              // If the cell data contains an input element, extract value="..."
+              const s = data.toString();
+
+              // Try value="..."
+              let m = s.match(/value="([^"]*)"/i);
+              if (m) return decodeHtml(m[1]).trim();
+
+              // Try value='...'
+              m = s.match(/value='([^']*)'/i);
+              if (m) return decodeHtml(m[1]).trim();
+
+              // Otherwise strip HTML tags and return text
+              return stripHtml(s).trim();
+            }
+          }
+        };
+      }
+
+      function stripHtml(html) {
+        return html.replace(/<[^>]*>/g, ' ');
+      }
+
+      function decodeHtml(str) {
+        // Decode &amp; etc. safely without depending on DOM node from DataTables
+        const txt = document.createElement('textarea');
+        txt.innerHTML = str;
+        return txt.value;
+      }
+
+
+      const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+      function escAttr(s) {
+        s = (s === null || s === undefined) ? '' : String(s);
+        return s
+          .replaceAll('&', '&amp;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;');
+      }
+
+      function valOrEmpty(v) {
+        return (v === null || v === undefined) ? '' : String(v);
+      }
+
+      // Which fields are editable inline, and in which columns they appear (0-based column index)
+      const EDIT_MAP = [
+        { col: 4,  field: 'palletletter',  type: 'text' },     // Pallet
+        { col: 5,  field: 'remarks',       type: 'textarea' }, // Remarks
+        { col: 6,  field: 'items',         type: 'number' },   // Items
+        { col: 9,  field: 'cartons',       type: 'text' },     // Cartons
+        { col: 11, field: 'weight',    type: 'number' },   // Weight KG
+        { col: 12, field: 'total_weight',  type: 'number' },   // Total weight
+        { col: 13, field: 'country',       type: 'text' },     // Country
+        { col: 14, field: 'hs_code',       type: 'text' },     // HS
+        { col: 18, field: 'version_id',    type: 'text' },     // Version ID
+      ];
+
+      function getRowInput(tr, field) {
+        const el = tr.querySelector(`.cell-input[data-field="${field}"]`);
+        return el ? String(el.value ?? '').trim() : '';
+      }
+
+      function postToNewTab(url, payload) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = url;
+        form.target = '_blank';
+
+        // If your app expects CSRF on these endpoints, this will help.
+        // If it doesn't, it's harmless.
+        if (csrfToken) {
+          const csrf = document.createElement('input');
+          csrf.type = 'hidden';
+          csrf.name = 'csrf_token';
+          csrf.value = csrfToken;
+          form.appendChild(csrf);
+        }
+
+        for (const [k, v] of Object.entries(payload)) {
+          const inp = document.createElement('input');
+          inp.type = 'hidden';
+          inp.name = k;
+          inp.value = (v === null || v === undefined) ? '' : String(v);
+          form.appendChild(inp);
+        }
+
+        document.body.appendChild(form);
+        form.submit();
+        form.remove();
+      }
+
+      // ---- Frontpage button ----
+      $('#linesTable tbody').on('click', '.btn-print-frontpage', function () {
+        const tr = $(this).closest('tr')[0];
+        const row = table.row(tr).data();
+        if (row?.row_type === 'mix_parent') {
+          const childAsins = table.rows().data().toArray()
+            .filter(child => child?.row_type === 'mix_child' && Number(child.parent_mixed_box_id) === Number(row.mixed_box_id))
+            .map(child => ({
+              asin: String(child.ASIN || '').trim(),
+              items: child.items || '',
+              fnsku: String(child.FNSKU || '').trim()
+            }))
+            .filter(child => child.asin);
+          const childFnskus = childAsins.map(child => child.fnsku).filter(Boolean);
+          const palletLetters = row.palletletter || '';
+          const totalBoxes = row.cartons || '';
+          const payload = {
+            asin: childAsins.map(child => `${child.asin}|${child.items}|${child.fnsku}`).join(', '),
+            fnsku: childFnskus.join(', '),
+            mix_sku: row.SKU || '',
+            pallet_letters: palletLetters,
+            dozen_per_pallet: dozenPerPalletValue(palletLetters, totalBoxes),
+            total_boxes_override: totalBoxes,
+            container: uploadOriginalName,
+            amount: row.items_per_box || row.items || ''
+          };
+          postToNewTab('/frontpage', payload);
+          return;
+        }
+        const asin = getRowInput(tr, 'ASIN');
+        if (!asin) {
+          alert('Deze regel heeft geen ASIN.');
+          return;
+        }
+        const fnsku = getRowInput(tr, 'FNSKU');
+        const palletLetters = (getRowInput(tr, 'palletletter') || '').toUpperCase().trim();
+        const boxes = getRowInput(tr, 'cartons');
+        const amountPerCarton = getRowInput(tr, 'in_carton');
+
+        const payload = {
+          asin: asin,
+          fnsku: fnsku,
+          pallet_letters: palletLetters,
+          dozen_per_pallet: dozenPerPalletValue(palletLetters, boxes),
+          total_boxes_override: boxes,
+          container: uploadOriginalName,
+          amount: amountPerCarton
+        };
+
+        postToNewTab('/frontpage', payload);
+      });
+
+      async function createLineByAsin(asin) {
+        const resp = await fetchWithContainerStockWarning(`/container_import/ui/${uploadId}/lines`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken,
+          },
+          body: JSON.stringify({ ASIN: asin }),
+        });
+
+        if (resp.stockWarningCancelled) return false;
+
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data?.ok) {
+          throw new Error(data?.error || `Aanmaken mislukt (HTTP ${resp.status})`);
+        }
+        return data.line;
+      }
+
+      let stagedLine = null; // { line, parsed }
+
+      function parsePastedExcelLine(rawText) {
+        const text = String(rawText || '')
+          .replace(/\r/g, '')
+          .trim();
+
+        if (!text) {
+          throw new Error('Niets geplakt.');
+        }
+
+        const lines = text
+          .split('\n')
+          .map(x => x.trim())
+          .filter(Boolean);
+
+        const clean = (v) => String(v ?? '')
+          .replace(/[\u200e\u200f\u202a\u202b\u202c\ufeff]/g, '')
+          .trim();
+
+        const extractInt = (v) => {
+          const s = clean(v).replace(',', '.');
+          if (!s) return '';
+          const num = Number(s);
+          return Number.isFinite(num) ? Math.round(num) : '';
+        };
+
+        const extractFloat = (v) => {
+          const s = clean(v).replace(',', '.');
+          if (!s) return '';
+          const num = Number(s);
+          return Number.isFinite(num) ? num : '';
+        };
+
+        const looksLikeAsin = (v) => {
+          const value = clean(v).toUpperCase();
+          return /^B0[A-Z0-9]{8}$/.test(value) || /^\d{9}[\dX]$/.test(value);
+        };
+        const looksLikeSku = (v) => /^[A-Z0-9][A-Z0-9._\-\/]*$/i.test(clean(v)) && !looksLikeAsin(v);
+        const looksLikeCountry = (v) => /^[A-Z]{2}$/.test(clean(v).toUpperCase());
+        const looksLikeHs = (v) => /^\d{6,12}(\.0)?$/.test(clean(v));
+        const looksLikePalletLetter = (v) => /^[A-Z]-?\d+$/i.test(clean(v));
+
+        let headers = null;
+        let values = null;
+
+        if (lines.length >= 2 && lines[0].includes('\t')) {
+          const maybeHeaders = lines[0].split('\t').map(clean);
+          const maybeValues = lines[1].split('\t').map(clean);
+
+          const lowered = maybeHeaders.map(h => h.toLowerCase());
+          const hasUsefulHeaders =
+            lowered.includes('name') ||
+            lowered.includes('sku') ||
+            lowered.includes('asin') ||
+            lowered.includes('x items') ||
+            lowered.includes('x cartons') ||
+            lowered.includes('productcode') ||
+            lowered.includes('fnsku') ||
+            lowered.includes('country') ||
+            lowered.includes('hs code') ||
+            lowered.includes('version_id') ||
+            lowered.includes('versionid') ||
+            lowered.includes('version id') ||
+            lowered.includes('palletletter');
+
+          if (hasUsefulHeaders) {
+            headers = maybeHeaders;
+            values = maybeValues;
+          }
+        }
+
+        // Header + row
+        if (headers && values) {
+          const map = {};
+          headers.forEach((h, i) => {
+            map[h.toLowerCase()] = clean(values[i]);
+          });
+
+          const weightGrams = extractFloat(map['weight in grams'] || '');
+          const weightPounds = extractFloat(map['weight in pounds'] || '');
+          const totalWeightKg = extractFloat(map['total weight in kg'] || map['total weight (kg)'] || '');
+          const totalWeightPounds = extractFloat(map['total weight'] || '');
+
+          return {
+            productcode: clean(map['productcode'] || ''),
+            name: clean(map['name'] || ''),
+            sku: clean(map['sku'] || ''),
+            asin: clean(map['asin'] || '').toUpperCase(),
+            fnsku: clean(map['fnsku'] || ''),
+            labels: clean(map['labels'] || ''),
+            items: extractInt(map['x items'] || ''),
+            unitprice_eur: extractFloat(map['unitprice eur'] || ''),
+            total_price: extractFloat(map['total price'] || ''),
+            pallet: clean(map['x pallet'] || map['x pallet '] || ''),
+            cartons: extractInt(map['x cartons'] || ''),
+            in_carton: extractInt(map['x in carton'] || ''),
+            weight: weightGrams !== ''
+              ? weightGrams
+              : (weightPounds !== '' ? Math.round(weightPounds * 453.59237) : ''),
+            total_weight: totalWeightKg !== ''
+              ? totalWeightKg
+              : (totalWeightPounds !== '' ? Math.round(totalWeightPounds * 0.45359237 * 1000) / 1000 : ''),
+            country: normalizeCountryName(clean(map['country'] || '')),
+            hs_code: clean(map['hs code'] || ''),
+            version_id: clean(map['version_id'] || map['versionid'] || map['version id'] || ''),
+            palletletter: clean(map['palletletter'] || ''),
+            remarks: clean(map['remarks'] || '')
+          };
+        }
+
+        // Single row
+        const cols = lines[0].split('\t').map(clean);
+
+        if (!cols.length) {
+          throw new Error('Geen bruikbare gegevens gevonden in de geplakte regel.');
+        }
+
+        const asinIndex = cols.findIndex(looksLikeAsin);
+        if (asinIndex === -1) {
+          throw new Error('Geen ASIN gevonden in de geplakte regel.');
+        }
+
+        // Left side
+        const asin = clean(cols[asinIndex]).toUpperCase();
+        const sku = asinIndex > 0 ? clean(cols[asinIndex - 1]) : '';
+        const name = asinIndex > 1 ? clean(cols[asinIndex - 2]) : '';
+        const productcode = asinIndex > 2 ? clean(cols[asinIndex - 3]) : '';
+
+        // Right side after ASIN
+        const after = cols.slice(asinIndex + 1);
+
+        // Expected flexible shape after ASIN:
+        // FNSKU, [LABELS], items, unitprice, total, [x pallet], cartons, in_carton, weight g, total weight kg, country, hs, [version_id], palletletter, [remarks]
+        let ptr = 0;
+
+        const fnsku = clean(after[ptr] || '');
+        ptr += 1;
+
+        // tail parse first
+        let remarks = '';
+        let palletletter = '';
+        let hs_code = '';
+        let version_id = '';
+        let country = '';
+
+        const tail = after.slice();
+
+        if (tail.length && !looksLikePalletLetter(tail[tail.length - 1]) && !looksLikeHs(tail[tail.length - 1]) && !looksLikeCountry(tail[tail.length - 1])) {
+          remarks = clean(tail.pop());
+        }
+
+        if (tail.length && looksLikePalletLetter(tail[tail.length - 1])) {
+          palletletter = clean(tail.pop());
+        }
+
+        if (tail.length >= 2 && looksLikeHs(tail[tail.length - 2])) {
+          version_id = clean(tail.pop());
+        }
+
+        if (tail.length && looksLikeHs(tail[tail.length - 1])) {
+          hs_code = clean(tail.pop());
+        }
+
+        if (tail.length && looksLikeCountry(tail[tail.length - 1])) {
+          country = normalizeCountryName(clean(tail.pop()));
+        }
+
+        // remaining numeric section starts after fnsku, maybe with optional labels and optional x pallet
+        const middle = tail.slice(1); // skip fnsku already handled
+
+        let labels = '';
+        let items = '';
+        let unitprice_eur = '';
+        let total_price = '';
+        let pallet = '';
+        let cartons = '';
+        let in_carton = '';
+        let weight = '';
+        let total_weight = '';
+
+        // Case A: full row with LABELS and x pallet present/empty
+        // Case B: same row but empty fields omitted by paste source
+        // We parse from the right side of the numeric section
+        let m = middle.slice();
+
+        if (m.length >= 5) {
+          total_weight = extractFloat(m.pop());
+          weight = extractFloat(m.pop());
+          in_carton = extractInt(m.pop());
+          cartons = extractInt(m.pop());
+
+          // optional pallet column before cartons
+          if (m.length >= 3) {
+            const maybePallet = clean(m[m.length - 1] || '');
+            const maybeTotal = extractFloat(m[m.length - 2]);
+            const maybeUnit = extractFloat(m[m.length - 3]);
+            const maybeItems = extractInt(m[m.length - 4]);
+
+            if (
+              m.length >= 4 &&
+              maybeItems !== '' &&
+              maybeUnit !== '' &&
+              maybeTotal !== ''
+            ) {
+              // no pallet present
+            } else {
+              pallet = clean(m.pop());
+            }
+          }
+
+          if (m.length) total_price = extractFloat(m.pop());
+          if (m.length) unitprice_eur = extractFloat(m.pop());
+          if (m.length) items = extractInt(m.pop());
+
+          // whatever remains between fnsku and items is labels
+          if (m.length) {
+            labels = m.join(' ').trim();
+          }
+        }
+
+        return {
+          productcode,
+          name,
+          sku: looksLikeSku(sku) ? sku : sku,
+          asin,
+          fnsku,
+          labels,
+          items,
+          unitprice_eur,
+          total_price,
+          pallet,
+          cartons,
+          in_carton,
+          weight: weight !== '' ? Math.round(weight * 453.59237) : '',
+          total_weight: total_weight !== '' ? Math.round(total_weight * 0.45359237 * 1000) / 1000 : '',
+          country,
+          hs_code,
+          version_id,
+          palletletter,
+          remarks
+        };
+      }
+
+      async function updateLine(lineId, payload) {
+        const resp = await fetchWithContainerStockWarning(`/container_import/ui/${uploadId}/lines/${lineId}`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken,
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (resp.stockWarningCancelled) return false;
+
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data?.ok) {
+          throw new Error(data?.error || `Bijwerken mislukt (HTTP ${resp.status})`);
+        }
+        return data.line;
+      }
+
+      async function stagePastedLine(rawPaste) {
+        if (stagedLine?.line?.line_id) {
+          const ok = window.confirm('Er staat al een geplakte regel klaar. Vervangen?');
+          if (!ok) return;
+
+          try {
+            await deleteLine(stagedLine.line.line_id);
+          } catch (e) {
+            alert(e.message || String(e));
+            return;
+          }
+          clearStagedLine();
+          renderPalletSummary();
+        }
+
+        const parsed = parsePastedExcelLine(rawPaste);
+
+        if (!parsed.asin) {
+          throw new Error('Geen ASIN gevonden in de geplakte regel.');
+        }
+
+        let line = await createLineByAsin(parsed.asin);
+
+        line.productcode   = parsed.productcode !== '' ? parsed.productcode : (line.productcode || '');
+        line.SKU           = parsed.sku !== '' ? parsed.sku : (line.SKU || '');
+        line.FNSKU         = parsed.fnsku !== '' ? parsed.fnsku : (line.FNSKU || '');
+        line.LABELS        = parsed.labels !== '' ? parsed.labels : (line.LABELS || '');
+        line.items         = parsed.items !== '' ? parsed.items : line.items;
+        line.unitprice_eur = parsed.unitprice_eur !== '' ? parsed.unitprice_eur : line.unitprice_eur;
+        line.total_price   = parsed.total_price !== '' ? parsed.total_price : line.total_price;
+        line.cartons       = parsed.cartons !== '' ? parsed.cartons : line.cartons;
+        line.in_carton     = parsed.in_carton !== '' ? parsed.in_carton : line.in_carton;
+        line.weight        = parsed.weight !== '' ? parsed.weight : line.weight;
+        line.total_weight  = parsed.total_weight !== '' ? parsed.total_weight : line.total_weight;
+        line.country       = parsed.country !== '' ? parsed.country : line.country;
+        line.hs_code       = parsed.hs_code !== '' ? parsed.hs_code : line.hs_code;
+        line.version_id    = parsed.version_id !== '' ? parsed.version_id : line.version_id;
+        line.palletletter  = parsed.palletletter !== '' ? parsed.palletletter : (parsed.pallet || line.palletletter || line.pallet_summary || '');
+        line.remarks       = parsed.remarks !== '' ? parsed.remarks : line.remarks;
+
+        stagedLine = { line, parsed };
+        renderStagedLine(line);
+      }
+
+      function isPrintedRow(row) {
+        return Number(row?.printed) === 1;
+      }
+
+      function isLockedFieldForPrinted(field) {
+        return ['ASIN', 'SKU', 'FNSKU', 'palletletter', 'items', 'cartons', 'in_carton'].includes(field);
+      }
+
+      function isFieldDisabled(row, field) {
+        if (row?.row_type === 'mix_parent') {
+          return !['SKU', 'palletletter', 'cartons'].includes(field) || isPrintedRow(row);
+        }
+        if (row?.row_type === 'mix_child' && ['palletletter', 'cartons', 'in_carton', 'in_carton_override'].includes(field)) {
+          return true;
+        }
+        return isPrintedRow(row) && isLockedFieldForPrinted(field);
+      }
+
+      function renderStagedLine(line) {
+        const area = document.getElementById('stagedLineArea');
+        const host = document.getElementById('stagedLineHost');
+        if (!area || !host) return;
+
+        host.innerHTML = `
+          <div class="staged-grid staged-head mb-1">
+            <div>Producttitel</div>
+            <div>ASIN</div>
+            <div>SKU</div>
+            <div>FNSKU</div>
+            <div>Pallet</div>
+            <div>Stuks</div>
+            <div>Prijs per stuk €</div>
+            <div>Totaal</div>
+            <div>Dozen</div>
+            <div>Stuks per doos</div>
+            <div>Gewicht (g)</div>
+            <div>Totaal (kg)</div>
+            <div>Land</div>
+            <div>HS</div>
+            <div>Acties</div>
+            <div>Versie-ID</div>
+          </div>
+
+          <div class="staged-grid" id="stagedLineRow" data-lineid="${line.line_id}">
+            <div class="staged-title" title="${escAttr(line.ProductTitle || '')}">${n(line.ProductTitle || '')}</div>
+            <div>${inputCell('ASIN', line.ASIN || '')}</div>
+            <div>${inputCell('SKU', line.SKU || '')}</div>
+            <div>${inputCell('FNSKU', line.FNSKU || '')}</div>
+            <div>${inputCell('palletletter', line.palletletter || line.pallet_summary || '')}</div>
+            <div>${inputCell('items', line.items ?? '', { inputmode: 'decimal', type: 'text' })}</div>
+            <div>${inputCell('unitprice_eur', line.unitprice_eur ?? '', { inputmode: 'decimal', type: 'text' })}</div>
+            <div class="staged-total" data-role="total">${eur(line.total_price, 'display') || ''}</div>
+            <div>${inputCell('cartons', line.cartons ?? '', { inputmode: 'decimal', type: 'text' })}</div>
+            <div>${inputCell('in_carton', line.in_carton ?? '', { inputmode: 'decimal', type: 'text' })}</div>
+            <div>${inputCell('weight', line.weight ?? '', { inputmode: 'decimal', type: 'text' })}</div>
+            <div>${inputCell('total_weight', line.total_weight ?? '', { inputmode: 'decimal', type: 'text' })}</div>
+            <div>${inputCell('country', line.country || '')}</div>
+            <div>${inputCell('hs_code', line.hs_code || '')}</div>
+            <div class="staged-actions">
+              <button type="button" class="btn btn-success btn-sm" id="btnCommitStagedLine">Toevoegen</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnCancelStagedLine">Annuleren</button>
+            </div>
+            <div>${inputCell('version_id', line.version_id || '')}</div>
+          </div>
+        `;
+
+        area.classList.remove('d-none');
+        recalcStagedLine();
+      }
+
+      function clearStagedLine() {
+        stagedLine = null;
+        const area = document.getElementById('stagedLineArea');
+        const host = document.getElementById('stagedLineHost');
+        if (host) host.innerHTML = '';
+        if (area) area.classList.add('d-none');
+      }
+
+      function getStagedInput(field) {
+        return document.querySelector(`#stagedLineRow .cell-input[data-field="${field}"]`);
+      }
+
+      function setStagedInputValue(field, val) {
+        const el = getStagedInput(field);
+        if (el) el.value = (val === null || val === undefined) ? '' : String(val);
+      }
+
+      function recalcStagedLine() {
+        const row = document.getElementById('stagedLineRow');
+        if (!row || !stagedLine?.line) return;
+
+        const itemsEl   = getStagedInput('items');
+        const cartonsEl = getStagedInput('cartons');
+        const inCarEl   = getStagedInput('in_carton');
+        const weightEl  = getStagedInput('weight');
+        const totalWEl  = getStagedInput('total_weight');
+        const unitEl    = getStagedInput('unitprice_eur');
+
+        const itemsVal   = parseNum(itemsEl?.value);
+        const cartonsVal = parseNum(cartonsEl?.value);
+        const inCarVal   = parseNum(inCarEl?.value);
+        const weightG    = parseNum(weightEl?.value);
+        const unitEur    = parseNum(unitEl?.value);
+
+        if (Number.isFinite(cartonsVal) && Number.isFinite(inCarVal)) {
+          setStagedInputValue('items', cartonsVal * inCarVal);
+        }
+
+        const itemsNow = parseNum(getStagedInput('items')?.value);
+
+        if (Number.isFinite(itemsNow) && Number.isFinite(weightG)) {
+          setStagedInputValue('total_weight', Math.round(((itemsNow * weightG) / 1000) * 100) / 100);
+        }
+
+        const totalEl = row.querySelector('[data-role="total"]');
+        if (totalEl) {
+          if (Number.isFinite(itemsNow) && Number.isFinite(unitEur)) {
+            totalEl.innerHTML = eur(itemsNow * unitEur, 'display');
+          } else {
+            totalEl.innerHTML = '';
+          }
+        }
+      }
+
+      document.getElementById('btnPasteLine')?.addEventListener('click', async () => {
+        const pasted = prompt(
+          'Plak hier de Excel-regel (kolomkoppen en regel, of alleen de regel, gescheiden door tabs).'
+        );
+        if (pasted === null) return;
+
+        try {
+          await stagePastedLine(pasted);
+        } catch (e) {
+          alert(e.message || String(e));
+        }
+      });
+
+      document.addEventListener('input', function (e) {
+        if (!e.target.closest('#stagedLineRow')) return;
+        if (!e.target.classList.contains('cell-input')) return;
+        recalcStagedLine();
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (!e.target.closest('#stagedLineRow')) return;
+        if (!e.target.classList.contains('cell-input')) return;
+
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          document.getElementById('btnCommitStagedLine')?.click();
+        }
+
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          document.getElementById('btnCancelStagedLine')?.click();
+        }
+      });
+
+      document.addEventListener('click', async function (e) {
+        if (e.target.id === 'btnCancelStagedLine') {
+          if (!stagedLine?.line?.line_id) {
+            clearStagedLine();
+            return;
+          }
+
+          try {
+            await deleteLine(stagedLine.line.line_id);
+            clearStagedLine();
+          } catch (err) {
+            alert(err.message || String(err));
+          }
+          return;
+        }
+
+        if (e.target.id === 'btnCommitStagedLine') {
+          if (!stagedLine?.line?.line_id) return;
+
+          const row = document.getElementById('stagedLineRow');
+          if (!row) return;
+
+          const payload = {};
+          row.querySelectorAll('.cell-input').forEach(el => {
+            const field = el.getAttribute('data-field');
+
+            if (field === 'country') {
+              normalizeCountryInput(el);
+            }
+
+            payload[field] = el.value ?? '';
+          });
+
+          try {
+            if (!await confirmPalletCartonCounts(row, stagedLine.line)) return;
+            let updated = await updateLine(stagedLine.line.line_id, payload);
+
+            // keep computed fields fresh exactly like your normal regels
+            try {
+              const resp2 = await fetchWithContainerStockWarning(`/container_import/${uploadId}`, { credentials: 'same-origin' });
+              const data2 = await resp2.json();
+              if (resp2.ok && data2?.ok) {
+                const fresh = (data2.lines || []).find(x => Number(x.line_id) === Number(updated.line_id));
+                if (fresh) updated = fresh;
+              }
+            } catch (_) {}
+
+            table.row.add(updated).draw(false);
+            renderPalletSummary();
+
+            const count = table.rows().count();
+            document.getElementById('meta').textContent = `${count} regels`;
+
+            clearStagedLine();
+          } catch (err) {
+            alert(err.message || String(err));
+          }
+        }
+      });
+
+      async function revertPrinted(lineId) {
+        const resp = await fetchWithContainerStockWarning(`/container_import/ui/${uploadId}/lines/${lineId}/revert_printed`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken,
+          },
+          body: JSON.stringify({}),
+        });
+
+        if (resp.stockWarningCancelled) return false;
+
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data?.ok) {
+          throw new Error(data?.error || `Terugzetten mislukt (HTTP ${resp.status})`);
+        }
+        return data;
+      }
+
+      $('#linesTable tbody').on('click', '.btn-revert-printed', async function () {
+        const tr = $(this).closest('tr')[0];
+        const rowApi = table.row(tr);
+        const row = rowApi.data();
+        if (!row) return;
+
+        const ok = window.confirm(`Printstatus van deze regel terugzetten?\n\nHierdoor gaan de stuks terug naar de Importtoys-voorraad.`);
+        if (!ok) return;
+
+        try {
+          await revertPrinted(row.line_id);
+
+          // Update UI badge
+          row.printed = 0;
+          rowApi.data(row).invalidate();
+          table.draw(false);
+          updateUnsavedChangesUI();
+        } catch (e) {
+          alert(e.message || String(e));
+        }
+      });
+
+      $('#linesTable tbody').on('click', '.btn-revert-mix-printed', async function () {
+        const tr = $(this).closest('tr')[0];
+        const row = table.row(tr).data();
+        if (!row?.mixed_box_id) return;
+
+        const ok = window.confirm(`Printstatus terugzetten voor Mix ${row.SKU || row.mixed_box_id}?\n\nHierdoor gaan alle aantallen van de onderliggende producten terug naar Importtoys.`);
+        if (!ok) return;
+
+        try {
+          const resp = await fetchWithContainerStockWarning(`/container_import/ui/${uploadId}/mixed_boxes/${row.mixed_box_id}/revert_printed`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': csrfToken,
+            },
+            body: JSON.stringify({}),
+          });
+          if (resp.stockWarningCancelled) return false;
+          const data = await resp.json().catch(() => null);
+          if (!resp.ok || !data?.ok) {
+            throw new Error(data?.error || `Terugzetten mislukt (HTTP ${resp.status})`);
+          }
+          await refreshAllRows();
+        } catch (e) {
+          alert(e.message || String(e));
+        }
+      });
+
+
+      async function openPdfFromJson(url, payload) {
+        const resp = await fetchWithContainerStockWarning(url, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken,
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (!resp.ok) {
+          const t = await resp.text().catch(() => '');
+          alert(`PDF maken mislukt (HTTP ${resp.status})\n${t.slice(0, 500)}`);
+          return;
+        }
+
+        const blob = await resp.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        window.open(blobUrl, '_blank', 'noopener');
+      }
+
+    $('#linesTable tbody')
+      .off('click', '.btn-print-4labels')
+      .on('click', '.btn-print-4labels', function () {
+        const tr = $(this).closest('tr')[0];
+        const rowApi = table.row(tr);
+        const row = rowApi.data();
+        if (!row) return;
+
+        if (row.row_type === 'mix_parent') {
+          const children = table.rows().data().toArray()
+            .filter(child => child?.row_type === 'mix_child' && Number(child.parent_mixed_box_id) === Number(row.mixed_box_id));
+          const childAsins = [...new Set(children.map(child => String(child.ASIN || '').trim()).filter(Boolean))];
+          const childFnskus = [...new Set(children.map(child => String(child.FNSKU || '').trim()).filter(Boolean))];
+          const childItems = children.map(child => ({
+            asin: String(child.ASIN || '').trim(),
+            fnsku: String(child.FNSKU || '').trim(),
+            qty: String(child.items || '').trim()
+          })).filter(child => child.asin || child.fnsku || child.qty);
+          const payload = {
+            asin: '',
+            title: row.SKU || 'Mix',
+            fnsku: childFnskus.join(', '),
+            msku: row.SKU || '',
+            child_asins: childAsins,
+            child_fnskus: childFnskus,
+            child_items: childItems,
+            amount: row.items_per_box || row.items || '',
+            container_number: uploadOriginalName,
+            pallet_summary: row.pallet_summary || ''
+          };
+          openPdfFromJson('/container_line/four_labels/pdf', payload);
+          return;
+        }
+
+        const payload = {
+          asin: getRowInput(tr, 'ASIN'),
+          fnsku: getRowInput(tr, 'FNSKU'),
+          msku:  getRowInput(tr, 'SKU'),
+          amount: getRowInput(tr, 'in_carton'),
+          container_number: uploadOriginalName,
+
+          // IMPORTANT: send the summary string from the row data
+          pallet_summary: row.pallet_summary || ''
+        };
+
+        openPdfFromJson('/container_line/four_labels/pdf', payload);
+      });
+
+      function setRowEditing(rowApi, editing) {
+        const tr = rowApi.node();
+        const $tr = $(tr);
+
+        // toggle buttons
+        $tr.find('.btn-edit').toggleClass('d-none', editing);
+        $tr.find('.btn-save, .btn-cancel').toggleClass('d-none', !editing);
+
+        // disable/enable sorting feel (optional)
+        $tr.toggleClass('table-warning', editing);
+      }
+
+      $('#linesTable tbody').on('keydown', '.inline-input', function (e) {
+        const tr = this.closest('tr');
+        if (!tr) return;
+
+        // ESC => cancel
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          $(tr).find('.btn-cancel').trigger('click');
+          return;
+        }
+
+        // ENTER => save
+        if (e.key === 'Enter') {
+          const isTextarea = this.tagName === 'TEXTAREA';
+
+          // In textarea: Shift+Enter should make a newline, Enter saves
+          if (isTextarea && e.shiftKey) return;
+
+          e.preventDefault(); // stop form submit / newline
+          $(tr).find('.btn-save').trigger('click');
+        }
+      });
+
+      function makeEditorCell(field, type, value) {
+        const v = escAttr(value);
+        if (type === 'textarea') {
+          return `<textarea class="form-control form-control-sm inline-input" data-field="${field}" rows="2">${v}</textarea>`;
+        }
+        const inputmode = (type === 'number') ? 'decimal' : 'text';
+        return `<input class="form-control form-control-sm inline-input" data-field="${field}" inputmode="${inputmode}" value="${v}">`;
+      }
+
+      // Start editing: replace cell HTML for editable columns
+      $('#linesTable tbody').on('click', 'button.btn-edit', function () {
+        const rowApi = table.row($(this).closest('tr'));
+        const data = rowApi.data();
+        if (!data) return;
+
+        // If another row is editing, cancel it first (simple rule)
+        $('#linesTable tbody tr.table-warning .btn-cancel').trigger('click');
+
+        // store original data snapshot on the row node
+        const tr = rowApi.node();
+        tr._origData = JSON.parse(JSON.stringify(data));
+
+        // write editors into the cells
+        for (const m of EDIT_MAP) {
+          const cell = table.cell(tr, m.col).node();
+          const currentVal = valOrEmpty(data[m.field]);
+          cell.innerHTML = makeEditorCell(m.field, m.type, currentVal);
+        }
+
+        setRowEditing(rowApi, true);
+      });
+
+      // Cancel: restore original row data
+      $('#linesTable tbody').on('click', 'button.btn-cancel', function () {
+        const rowApi = table.row($(this).closest('tr'));
+        const tr = rowApi.node();
+        if (!tr || !tr._origData) return;
+
+        rowApi.data(tr._origData).invalidate();
+        table.draw(false);
+        updateUnsavedChangesUI();
+
+        delete tr._origData;
+        setRowEditing(rowApi, false);
+      });
+
+      async function deleteLine(lineId) {
+        const resp = await fetchWithContainerStockWarning(`/container_import/ui/${uploadId}/lines/${lineId}/delete`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken,
+          },
+          body: JSON.stringify({}),
+        });
+
+        if (resp.stockWarningCancelled) return false;
+
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data?.ok) {
+          throw new Error(data?.error || `Verwijderen mislukt (HTTP ${resp.status})`);
+        }
+        return true;
+      }
+
+      $('#linesTable tbody').on('click', '.btn-delete-line', async function () {
+        const tr = $(this).closest('tr')[0];
+        const rowApi = table.row(tr);
+        const row = rowApi.data();
+        if (!row) return;
+
+        if (isPrintedRow(row)) {
+          alert('Deze regel is als geprint gemarkeerd. Klik eerst op "Terug" om de regel te verwijderen.');
+          return;
+        }
+
+        const ok = window.confirm(`Deze regel verwijderen?\n\nASIN: ${row.ASIN || ''}\nTitel: ${row.ProductTitle || ''}`);
+        if (!ok) return;
+
+        try {
+          await deleteLine(row.line_id);
+
+          rowApi.remove().draw(false);
+          updateUnsavedChangesUI();
+          renderPalletSummary();
+
+          const count = table.rows().count();
+          document.getElementById('meta').textContent = `${count} regels`;
+        } catch (e) {
+          alert(e.message || String(e));
+        }
+      });
+
+      $('#linesTable tbody').on('click', '.btn-delete-mix', async function () {
+        const tr = $(this).closest('tr')[0];
+        const row = table.row(tr).data();
+        if (!row?.mixed_box_id) return;
+
+        if (Number(row.printed) === 1) {
+          alert('Deze Mix is als geprint gemarkeerd. Draai dit eerst terug om de Mix te verwijderen.');
+          return;
+        }
+
+        const ok = window.confirm(`Mix verwijderen: ${row.SKU || row.mixed_box_id}?\n\nDe onderliggende regels worden weer losse regels.`);
+        if (!ok) return;
+
+        try {
+          const resp = await fetchWithContainerStockWarning(`/container_import/ui/${uploadId}/mixed_boxes/${row.mixed_box_id}/delete`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': csrfToken,
+            },
+            body: JSON.stringify({}),
+          });
+          if (resp.stockWarningCancelled) return false;
+          const data = await resp.json().catch(() => null);
+          if (!resp.ok || !data?.ok) {
+            throw new Error(data?.error || `Mix verwijderen mislukt (HTTP ${resp.status})`);
+          }
+          reloadTableRows(data.lines || await loadLines());
+        } catch (e) {
+          alert(e.message || String(e));
+        }
+      });
+
+
+      // Save: collect inputs, POST, update row with server response
+      $('#linesTable tbody').on('click', 'button.btn-save', async function () {
+        const rowApi = table.row($(this).closest('tr'));
+        const tr = rowApi.node();
+        const current = rowApi.data();
+        if (!current) return;
+
+        // collect edited values from inputs
+        const payload = {};
+        $(tr).find('.cell-input').each(function () {
+          const field = this.getAttribute('data-field');
+          const orig = (this.getAttribute('data-orig') ?? '').trim();
+          const now  = (this.value ?? '').trim();
+
+          if (orig !== now) {
+            payload[field] = now;
+          }
+        });
+
+        // Nothing changed → do nothing
+        if (Object.keys(payload).length === 0) {
+          return;
+        }
+
+
+        const isMixParent = current.row_type === 'mix_parent';
+        const url = isMixParent
+          ? `/container_import/ui/${uploadId}/mixed_boxes/${current.mixed_box_id}`
+          : `/container_import/ui/${uploadId}/lines/${current.line_id}`;
+
+        let resp, data;
+        try {
+          resp = await fetchWithContainerStockWarning(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': csrfToken,
+            },
+            body: JSON.stringify(payload),
+          });
+          if (resp.stockWarningCancelled) return false;
+          data = await resp.json().catch(() => null);
+        } catch (e) {
+          alert(e.message || String(e));
+          return;
+        }
+
+        if (!resp.ok || !data?.ok) {
+          alert(data?.error || `Mislukt (HTTP ${resp.status})`);
+          return;
+        }
+
+        // Prefer fresh row from GET (keeps pallet_summary etc correct)
+        let updated = data.line || current;
+        try {
+          const resp2 = await fetchWithContainerStockWarning(`/container_import/${uploadId}`, { credentials: 'same-origin' });
+          const data2 = await resp2.json();
+          if (resp2.ok && data2?.ok) {
+            const fresh = (data2.lines || []).find(x => Number(x.line_id) === Number(current.line_id));
+            if (fresh) updated = fresh;
+          }
+        } catch (e) {
+          // ignore
+        }
+
+        rowApi.data(updated).invalidate();
+        table.draw(false);
+        updateUnsavedChangesUI();
+        renderPalletSummary();
+
+        if (tr) delete tr._origData;
+        setRowEditing(rowApi, false);
+      });
+
+
+      function setErr(msg) {
+        const el = document.getElementById('edit_error');
+        if (!msg) {
+          el.style.display = 'none';
+          el.textContent = '';
+          return;
+        }
+        el.textContent = msg;
+        el.style.display = 'block';
+      }
+
+      function escHtml(s) {
+        s = (s === null || s === undefined) ? '' : String(s);
+        return s
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function inputCell(field, value, opts = {}) {
+        const v = escHtml(value);
+        const inputmode = opts.inputmode || 'text';
+        const type = opts.type || 'text';
+        const title = opts.title ? escHtml(opts.title) : '';
+        const disabled = opts.disabled ? 'disabled' : '';
+
+        return `
+          <input
+            class="form-control form-control-sm cell-input"
+            data-field="${field}"
+            data-orig="${v}"
+            inputmode="${inputmode}"
+            type="${type}"
+            value="${v}"
+            ${title ? `title="${title}"` : ''}
+            ${disabled}
+          >
+        `;
+      }
+
+      function textareaCell(field, value, opts = {}) {
+        const v = escHtml(value);
+        const rows = opts.rows || 2;
+        return `
+          <textarea
+            class="form-control form-control-sm cell-input"
+            data-field="${field}"
+            data-orig="${v}"
+            rows="${rows}"
+          >${v}</textarea>
+        `;
+      }
+
+      async function saveRowFromTr(tr) {
+        const rowApi = table.row(tr);
+        const current = rowApi.data();
+        if (!current) return;
+
+        const payload = {};
+        $(tr).find('.cell-input').each(function () {
+          const field = this.getAttribute('data-field');
+
+          if (field === 'country') {
+            normalizeCountryInput(this);
+          }
+
+          payload[field] = this.value;
+        });
+
+        const url = `/container_import/ui/${uploadId}/lines/${current.line_id}`;
+
+        let resp, data;
+        resp = await fetchWithContainerStockWarning(url, {
+          stockWarningTarget: tr,
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken,
+          },
+          body: JSON.stringify(payload),
+        });
+        if (resp.stockWarningCancelled) return false;
+        data = await resp.json().catch(() => null);
+
+        if (!resp.ok || !data?.ok) {
+          alert(data?.error || `Mislukt (HTTP ${resp.status})`);
+          return;
+        }
+
+        if (isMixParent) {
+          if (data?.lines) {
+            reloadTableRows(data.lines);
+          } else {
+            await refreshAllRows();
+          }
+          return;
+        }
+
+        // refresh row from server to keep computed fields accurate
+        let updated = data.line || current;
+        try {
+          const resp2 = await fetchWithContainerStockWarning(`/container_import/${uploadId}`, { credentials: 'same-origin' });
+          const data2 = await resp2.json();
+          if (resp2.ok && data2?.ok) {
+            const fresh = (data2.lines || []).find(x => Number(x.line_id) === Number(current.line_id));
+            if (fresh) updated = fresh;
+          }
+        } catch (e) {}
+
+        rowApi.data(updated).invalidate();
+        table.draw(false);
+        updateUnsavedChangesUI();
+
+        $(tr).find('.cell-input').each(function () {
+          this.setAttribute('data-orig', (this.value ?? '').toString());
+        });
+        updateUnsavedChangesUI();
+      }
+
+      $('#linesTable tbody').on('keydown', '.cell-input', function (e) {
+        // Enter saves (textarea: Shift+Enter for newline)
+        if (e.key === 'Enter') {
+          if (this.tagName === 'TEXTAREA' && e.shiftKey) return;
+          e.preventDefault();
+          saveRowFromTr(this.closest('tr'));
+        }
+
+        // Escape reverts this cell back to its original value (simple, fast)
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          const orig = this.getAttribute('data-orig') ?? '';
+          this.value = orig;
+          updateUnsavedChangesUI();
+        }
+      });
+
+      $('#linesTable tbody').on('click', '.btn-save-row', function () {
+        const tr = $(this).closest('tr')[0];
+        saveRowFromTr(tr);
+      });
+
+      $('#linesTable tbody').on('click', '.btn-revert-row', function () {
+        const tr = $(this).closest('tr');
+        tr.find('.cell-input').each(function () {
+          const orig = this.getAttribute('data-orig') ?? '';
+          this.value = orig;
+        });
+      });
+
+      function parseNum(v) {
+        if (v === null || v === undefined) return NaN;
+        const s = String(v).trim().replace(',', '.');
+        if (s === '') return NaN;
+        const num = Number(s);
+        return Number.isFinite(num) ? num : NaN;
+      }
+
+      function normalizeCountryName(value) {
+        let s = String(value ?? '').trim();
+        if (!s) return '';
+
+        // Keep short uppercase codes like UK / UAE / USA as-is
+        if (/^[A-Z]{2,3}$/.test(s)) return s;
+
+        s = s.toLowerCase();
+
+        // Capitalize first letter of each word and after hyphen/apostrophe
+        return s.replace(/(?:^|[\s\-'])\p{L}/gu, ch => ch.toUpperCase());
+      }
+
+      function normalizeCountryInput(inputEl) {
+        if (!inputEl) return;
+        const normalized = normalizeCountryName(inputEl.value);
+        if (inputEl.value !== normalized) {
+          inputEl.value = normalized;
+        }
+      }
+
+      function getInput(tr, field) {
+        return tr.querySelector(`.cell-input[data-field="${field}"]`);
+      }
+
+    $('#linesTable tbody').on('blur', '.cell-input[data-field="country"]', function () {
+      normalizeCountryInput(this);
+      updateUnsavedChangesUI();
+    });
+
+    document.addEventListener('blur', function (e) {
+      if (e.target.matches('#stagedLineRow .cell-input[data-field="country"]')) {
+        normalizeCountryInput(e.target);
+      }
+    }, true);
+
+    $('#linesTable tbody').on('click', '.btn-print-labels', async function () {
+      const tr = $(this).closest('tr')[0];
+      const rowApi = table.row(tr);
+      const row = rowApi.data();
+      if (!row) return;
+
+      if (row.row_type === 'mix_parent') {
+        const resp = await fetchWithContainerStockWarning(`/container_import/ui/${uploadId}/mixed_boxes/${row.mixed_box_id}/print_labels`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken,
+          },
+          body: JSON.stringify({}),
+        });
+        if (!resp.ok) {
+          if (resp.stockWarningCancelled) return false;
+          const data = await resp.json().catch(() => null);
+          alert(data?.error || `Labels voor Mix maken mislukt (HTTP ${resp.status})`);
+          return;
+        }
+        const blob = await resp.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        window.open(blobUrl, '_blank', 'noopener');
+        return;
+      }
+
+      const fnsku = getRowInput(tr, 'FNSKU');
+      if (!fnsku) {
+        alert('Deze regel heeft geen FNSKU.');
+        return;
+      }
+
+      const itemsRaw = getRowInput(tr, 'items') || (row.items ?? '');
+      const cartonsRaw = getRowInput(tr, 'cartons') || (row.cartons ?? '');
+      const inCartonRaw = getRowInput(tr, 'in_carton') || (row.in_carton ?? '');
+
+      const amount = parseInt(String(itemsRaw).trim(), 10);
+      const cartons = parseInt(String(cartonsRaw).trim(), 10);
+      const in_carton = parseInt(String(inCartonRaw).trim(), 10);
+
+      if (!Number.isFinite(amount) || amount < 1) {
+        alert('Ongeldig aantal (moet minimaal 1 zijn).');
+        return;
+      }
+
+      const split_per_carton = window.confirm(
+        'OK = labels per doos splitsen\n' +
+        'Annuleren = het totale aantal zoals gebruikelijk printen'
+      );
+
+      const url = `/container_import/ui/${uploadId}/lines/${row.line_id}/print_labels`;
+      const resp = await fetchWithContainerStockWarning(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken,
+        },
+        body: JSON.stringify({
+          amount,
+          cartons,
+          in_carton,
+          split_per_carton
+        }),
+      });
+
+      if (!resp.ok) {
+        if (resp.stockWarningCancelled) return false;
+        const data = await resp.json().catch(() => null);
+        alert(data?.error || `Labels maken mislukt (HTTP ${resp.status})`);
+        return;
+      }
+
+      const blob = await resp.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, '_blank', 'noopener');
+    });
+
+    function setInputValue(inputEl, val) {
+      if (!inputEl) return;
+
+      const field = inputEl.getAttribute('data-field');
+
+      if (val === null || val === undefined || val === '') {
+        inputEl.value = '';
+        return;
+      }
+
+      if (field === 'total_weight') {
+        const num = Number(val);
+        inputEl.value = Number.isFinite(num) ? num.toFixed(2) : String(val);
+        return;
+      }
+
+      inputEl.value = String(val);
+    }
+
+      function recalcRow(tr, sourceField) {
+        if (!tr) return;
+
+        const rowApi = table.row(tr);
+        const rowData = rowApi.data() || {};
+        if (rowData.row_type === 'mix_parent') return;
+
+        const itemsEl   = getInput(tr, 'items');
+      const cartonsEl = getInput(tr, 'cartons');
+      const inCarEl   = getInput(tr, 'in_carton');
+      const weightEl  = getInput(tr, 'weight');        // grams per item in your header
+      const totWEl    = getInput(tr, 'total_weight');  // kg total
+
+      const itemsVal   = parseNum(itemsEl?.value);
+      const cartonsVal = parseNum(cartonsEl?.value);
+      const inCarVal   = parseNum(inCarEl?.value);
+      const weightG    = parseNum(weightEl?.value);
+
+      // --- Rule A: Items = Cartons * In carton
+      // If user edited cartons or in_carton and both are valid => overwrite items
+      if ((sourceField === 'cartons' || sourceField === 'in_carton') &&
+          Number.isFinite(cartonsVal) && Number.isFinite(inCarVal)) {
+        const computedItems = cartonsVal * inCarVal;
+        setInputValue(itemsEl, computedItems);
+      }
+
+      // Re-read items after potential overwrite
+      const itemsNow = parseNum(itemsEl?.value);
+
+      // --- Optional convenience:
+      // If user edited items and one of the two (cartons/in_carton) is missing, fill it
+      if (sourceField === 'items' && Number.isFinite(itemsNow)) {
+        const cartonsEmpty = !cartonsEl?.value?.trim();
+        const inCarEmpty   = !inCarEl?.value?.trim();
+
+        if (cartonsEmpty && Number.isFinite(inCarVal) && inCarVal !== 0) {
+          setInputValue(cartonsEl, itemsNow / inCarVal);
+        } else if (inCarEmpty && Number.isFinite(cartonsVal) && cartonsVal !== 0) {
+          setInputValue(inCarEl, itemsNow / cartonsVal);
+        }
+      }
+
+      // --- Rule B: Total weight (kg) = Items * Weight(g) / 1000
+      if (Number.isFinite(itemsNow) && Number.isFinite(weightG)) {
+        const totalKg = (itemsNow * weightG) / 1000;
+        // keep a reasonable number of decimals
+        setInputValue(totWEl, Math.round(totalKg * 100) / 100);
+      } else {
+        // if inputs are incomplete, you can choose to blank it
+        // setInputValue(totWEl, '');
+      }
+
+      // --- Rule C: Total (€) = Items * Unit €
+      const unitInputEl = getInput(tr, 'unitprice_eur');
+      const unitEur = parseNum(unitInputEl?.value ?? rowData.unitprice_eur);
+
+      if (Number.isFinite(itemsNow) && Number.isFinite(unitEur)) {
+        const totalEur = Math.round(itemsNow * unitEur * 100) / 100;
+
+        // update DataTables row object too
+        rowData.total_price = totalEur;
+
+        // update visible cell
+        const totalCell = table.cell(tr, 8).node();
+        if (totalCell) {
+          totalCell.innerHTML = `<span class="nowrap-cell">${eur(totalEur, 'display')}</span>`;
+        }
+      } else {
+        rowData.total_price = null;
+
+        const totalCell = table.cell(tr, 8).node();
+        if (totalCell) {
+          totalCell.innerHTML = `<span class="nowrap-cell"></span>`;
+        }
+      }
+    }
+
+    // Recalc while typing in any cell-input
+    $('#linesTable tbody').on('input', '.cell-input', function () {
+      const tr = this.closest('tr');
+      const field = this.getAttribute('data-field');
+      recalcRow(tr, field);
+      updateUnsavedChangesUI();
+
+      if (field === 'palletletter' || field === 'cartons') {
+        renderPalletSummary();
+      }
+    });
+
+    // When DataTables redraws (paging/sorting), recompute visible regels so totals match
+    table.on('draw', function () {
+      $('#linesTable tbody tr').each(function () {
+        recalcRow(this, null);
+      });
+      updateUnsavedChangesUI();
+      renderPalletSummary();
+    });
+
+    // Initial calc on load for the first draw
+    $('#linesTable tbody tr').each(function () {
+      recalcRow(this, null);
+    });
+    renderPalletSummary();
+
+
+  });
+
+  </script>
+{% endblock %}

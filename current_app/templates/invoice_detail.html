@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Invoice {{ inv.invoice_number }}{% endblock %}
+{% block extra_styles %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='css/invoices.css') }}">{% endblock %}
+{% block content %}
+<main class="invoice-workspace">
+  <div class="invoice-toolbar"><h1>Invoice {{ inv.invoice_number }}</h1><a class="btn btn-outline-secondary" href="{{ url_for('invoices_list') }}">Back to invoices</a></div>
+  <p class="text-muted small">Total invoiced includes all saved invoices for the product. All product receipts are shown below.</p>
+  {% with i=inv %}{% include 'partials/invoice_card.html' %}{% endwith %}
+  <form method="post" action="{{ url_for('delete_invoice', invoice_id=inv.invoice_id) }}" onsubmit="return confirm('Delete this invoice permanently?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-danger">Delete invoice</button>
+  </form>
+</main>
+{% endblock %}
+{% block extra_scripts %}<script src="{{ url_for('static', filename='js/invoices.js') }}" defer></script>{% endblock %}

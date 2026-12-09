@@ -1,0 +1,131 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+    <meta charset="UTF-8">
+    <title>Product Search</title>
+    <script>
+        function addFilter() {
+            let filterCount = document.querySelectorAll('.filter-group').length;
+            let filterGroup = document.createElement('div');
+            filterGroup.classList.add('filter-group');
+
+            filterGroup.innerHTML = `
+                <label for="table_${filterCount}">Table:</label>
+                <select class="Options" id="table_${filterCount}" name="table_${filterCount}" onchange="updateColumns(this, ${filterCount})">
+                    <option value="ProductInfo">ProductInfo</option>
+                    <option value="Inventory">Inventory</option>
+                    <option value="AM_France">AM_France</option>
+                    <option value="AM_Germany">AM_Germany</option>
+                    <option value="AM_Italy">AM_Italy</option>
+                    <option value="AM_Spain">AM_Spain</option>
+                    <option value="AM_UnitedKingdom">AM_UnitedKingdom</option>
+                </select>
+
+                <label for="column_${filterCount}">Column:</label>
+                <select class="Options" id="column_${filterCount}" name="column_${filterCount}" onchange="updateMinMax(this, ${filterCount})">
+                    <!-- Options will be populated dynamically -->
+                </select>
+
+                <label for="min_${filterCount}">Min:</label>
+                <input class="Options" type="number" id="min_${filterCount}" name="min_${filterCount}">
+
+                <label for="max_${filterCount}">Max:</label>
+                <input class="Options" type="number" id="max_${filterCount}" name="max_${filterCount}">
+
+                <button class="Options" type="button" onclick="removeFilter(this)">Remove</button>
+            `;
+
+            document.getElementById('filters').appendChild(filterGroup);
+        }
+
+        function removeFilter(button) {
+            button.parentElement.remove();
+        }
+
+        function updateColumns(select, filterCount) {
+            let table = select.value;
+            let columnSelect = document.getElementById(`column_${filterCount}`);
+
+            fetch(`/columns/${table}`)
+                .then(response => response.json())
+                .then(data => {
+                    columnSelect.innerHTML = '';
+                    data.columns.forEach(column => {
+                        let option = document.createElement('option');
+                        option.value = column;
+                        option.textContent = column;
+                        columnSelect.appendChild(option);
+                    });
+                });
+        }
+
+        function updateMinMax(select, filterCount) {
+            let table = document.getElementById(`table_${filterCount}`).value;
+            let column = select.value;
+
+            fetch(`/min_max/${table}/${column}`)
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById(`min_${filterCount}`).value = data.min;
+                    document.getElementById(`max_${filterCount}`).value = data.max;
+                });
+        }
+    </script>
+</head>
+<body>
+    <header>
+        <nav>
+            <ul class="nav-center">
+                <li><a href="{{ url_for('product_creation') }}">Product Creation</a></li>
+                <li><a href="{{ url_for('purchase_management') }}">Purchase/Shipment Management</a></li>
+                <li><a href="{{ url_for('search') }}">Voorraad Systeem</a></li>
+            </ul>
+            <a href="{{ url_for('logout') }}" class="nav-logout">Log Out</a>
+        </nav>
+    </header>
+    <main>
+        <h1>Product Search</h1>
+        <form method="GET" action="{{ url_for('search_results') }}">
+            <label for="query">Search:</label>
+            <input class="SearchBar" type="text" id="query" name="query" placeholder="Search products...">
+        </br></br></br></br>
+            <div id="filters"></div>
+            <button type="button" onclick="addFilter()">Add Filter</button>
+        </br></br></br>
+            <label for="sort_by">Sort by:</label>
+            <select id="sort_by" name="sort_by">
+                <option value="">Select column</option>
+                <option value="Inventory.Importtoys">Inventory Importtoys</option>
+                <option value="Inventory.GlobalUSA">Inventory GlobalUSA</option>
+                <option value="Inventory.Amazon">Inventory Amazon</option>
+                <option value="AM_France.InventoryFR">Amazon France Inventory</option>
+                <option value="AM_Germany.InventoryDE">Amazon Germany Inventory</option>
+                <option value="AM_Italy.InventoryIT">Amazon Italy Inventory</option>
+                <option value="AM_Spain.InventoryES">Amazon Spain Inventory</option>
+                <option value="AM_UnitedKingdom.InventoryUK">Amazon UK Inventory</option>
+                <!-- Corrected sort options -->
+                <option value="AM_Germany.TotalFeesEstimateDE">Total Fees Estimate (AM_Germany)</option>
+                <option value="AM_Germany.ReferralFeeDE">Referral Fee (AM_Germany)</option>
+                <option value="AM_Germany.FBAFeesDE">FBA Fees (AM_Germany)</option>
+                <option value="AM_Germany.BuyBoxPriceDE">BuyBoxPrice (AM_Germany)</option>
+                <option value="AM_Germany.PriceDE">Price (AM_Germany)</option>
+                <option value="ProductInfo.Width">Width (ProductInfo)</option>
+                <option value="ProductInfo.Height">Height (ProductInfo)</option>
+                <option value="ProductInfo.Length">Length (ProductInfo)</option>
+                <option value="ProductInfo.Volume">Volume (ProductInfo)</option>
+                <option value="ProductInfo.ProductTitle">Title (ProductInfo)</option>
+            </select>
+            <label for="sort_order">Order:</label>
+            <select id="sort_order" name="sort_order">
+                <option value="ASC">Ascending</option>
+                <option value="DESC">Descending</option>
+            </select>
+            <button type="submit">Search</button>
+            <button type="submit" name="volume_mismatch" value="1">Find Volume Mismatch</button>
+        </form>
+    </main>
+</body>
+</html>

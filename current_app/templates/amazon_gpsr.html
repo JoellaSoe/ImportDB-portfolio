@@ -1,0 +1,449 @@
+{% extends "base.html" %}
+{% block title %}Amazon GPSR{% endblock %}
+
+{% block content %}
+<style>
+    .gpsr-shell { max-width: 1600px; margin: 0 auto; padding: 18px 20px 40px; }
+    .gpsr-toolbar { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+    .gpsr-toolbar .file-field { min-width: 320px; flex: 1; }
+    .gpsr-summary { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); gap: 1px; margin: 16px 0; background: #d9dee3; border: 1px solid #d9dee3; }
+    .gpsr-stat { background: #fff; padding: 10px 12px; min-height: 64px; }
+    .gpsr-stat strong { display: block; font-size: 1.2rem; }
+    .gpsr-stat span { color: #5b6570; font-size: .82rem; }
+    .gpsr-actions { display: flex; gap: 8px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
+    .gpsr-table-wrap { overflow: auto; border: 1px solid #d9dee3; max-height: 68vh; }
+    .gpsr-table { margin: 0; min-width: 1420px; font-size: .84rem; }
+    .gpsr-table th { position: sticky; top: 0; z-index: 2; background: #f3f5f7; white-space: nowrap; }
+    .gpsr-table td { vertical-align: top; }
+    .gpsr-table select, .gpsr-table input[type="text"] { min-width: 245px; font-size: .84rem; }
+    .gpsr-meta { color: #65717d; font-size: .76rem; margin-top: 3px; }
+    .gpsr-status { min-width: 190px; max-width: 340px; white-space: normal; }
+    .gpsr-log { margin-top: 12px; max-height: 220px; overflow: auto; background: #111820; color: #dce6ef; padding: 10px 12px; font: 12px/1.45 Consolas, monospace; display: none; }
+    .gpsr-help { border-left: 4px solid #137c8b; background: #eef8f9; padding: 10px 12px; margin: 12px 0; }
+    @media (max-width: 900px) {
+        .gpsr-summary { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+        .gpsr-shell { padding: 12px; }
+    }
+</style>
+
+<div class="gpsr-shell">
+    <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <h1 class="h4 mb-1">Amazon GPSR contacts</h1>
+            <div class="text-secondary">Manufacturer and EU Responsible Person submissions</div>
+        </div>
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('amazon.amazon_listings') }}">Listings</a>
+    </div>
+
+    <div class="gpsr-toolbar">
+        <label class="file-field form-label mb-0">
+            Policy compliance exports
+            <input class="form-control" type="file" id="gpsr-files" accept=".json,application/json" multiple>
+        </label>
+        <button class="btn btn-primary" type="button" id="build-plan">Build plan</button>
+    </div>
+
+    <div class="gpsr-help">
+        Select your <strong>policy_compliance_*_latest.json</strong> exports and build the plan.
+        The resulting table asks for one email address per matched contact; entering it once
+        fills every row using that contact and saves it for later exports. Manufacturer and
+        Responsible Person requirements share the same saved-contact pool. New contacts are
+        fine, but Amazon requires their contact record to be created in Seller Central before
+        SP-API can attach that email to listings. When no saved contact matches, AI searches
+        public sources and fills a verified result automatically; unverified results remain
+        available for manual review. Processing validates each selected row and immediately
+        submits only the rows Amazon accepts; failed validations remain in the review list.
+    </div>
+
+    <div class="small text-secondary">
+        Registry:
+        {{ registry_counts.manufacturer.contacts }} manufacturers
+        ({{ registry_counts.manufacturer.with_identifier }} ready),
+        {{ registry_counts.responsible_person.contacts }} responsible persons
+        ({{ registry_counts.responsible_person.with_identifier }} ready).
+    </div>
+
+    <div id="plan-summary" class="gpsr-summary" hidden></div>
+
+    <div class="gpsr-actions" id="plan-actions" hidden>
+        <label class="mb-0"><input type="checkbox" id="select-all"> Select all pending</label>
+        <button class="btn btn-primary btn-sm" type="button" id="process-selected" disabled>Validate &amp; submit selected</button>
+        <span id="progress-label" class="text-secondary small"></span>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mt-3 mb-1" id="pending-heading" hidden>
+        <h2 class="h6 mb-0">Pending or failed <span class="badge text-bg-secondary" id="pending-count">0</span></h2>
+        <span class="small text-secondary">Failed validations stay here for correction and retry.</span>
+    </div>
+    <div class="gpsr-table-wrap" id="plan-table-wrap" hidden>
+        <table class="table table-sm table-hover gpsr-table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Market</th>
+                    <th>ASIN / SKU</th>
+                    <th>Database manufacturer</th>
+                    <th>Requirement</th>
+                    <th>Saved contact</th>
+                    <th>Email or URL</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="plan-body"></tbody>
+        </table>
+    </div>
+
+    <div id="completed-section" hidden>
+        <div class="d-flex justify-content-between align-items-center mt-4 mb-1">
+            <h2 class="h6 mb-0">Submitted or already present <span class="badge text-bg-success" id="completed-count">0</span></h2>
+        </div>
+        <div class="gpsr-table-wrap">
+            <table class="table table-sm table-hover gpsr-table">
+                <thead>
+                    <tr>
+                        <th>Market</th>
+                        <th>ASIN / SKU</th>
+                        <th>Database manufacturer</th>
+                        <th>Requirement</th>
+                        <th>Contact</th>
+                        <th>Email or URL</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="completed-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <pre class="gpsr-log" id="gpsr-log"></pre>
+</div>
+
+<script>
+const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+let gpsrItems = [];
+let contactsByKind = {manufacturer: [], responsible_person: []};
+
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
+function contactById(kind, id) {
+    return (contactsByKind[kind] || []).find(contact => contact.contact_id === id);
+}
+
+function isCompleted(item) {
+    return item.uiState === "submitted" || item.uiState === "already_present";
+}
+
+function statusMarkup(item) {
+    const states = {
+        manufacturer_missing: ["secondary", "Manufacturer missing in ProductInfo"],
+        contact_review_required: ["warning", "Select a contact"],
+        identifier_required: ["warning", "Email or URL required"],
+        ready: ["secondary", "Ready to validate"],
+        running: ["info", "Working"],
+        valid: ["success", "Validated"],
+        submitted: ["success", "Submitted"],
+        already_present: ["success", "Already present"],
+        invalid: ["danger", "Amazon rejected preview"],
+        unsupported: ["danger", "Attribute unavailable"],
+        error: ["danger", "Failed"]
+    };
+    const [color, label] = states[item.uiState] || states[item.state] || ["secondary", "Pending"];
+    const detail = item.statusDetail ? `<div class="gpsr-meta">${escapeHtml(item.statusDetail)}</div>` : "";
+    return `<span class="badge text-bg-${color}">${label}</span>${detail}`;
+}
+
+function contactOptions(item) {
+    const contacts = contactsByKind[item.kind] || [];
+    const selected = item.selectedContactId || item.suggested_contact_id || "";
+    let html = '<option value="">Select contact...</option>';
+    for (const contact of contacts) {
+        const isSelected = contact.contact_id === selected ? " selected" : "";
+        html += `<option value="${escapeHtml(contact.contact_id)}"${isSelected}>${escapeHtml(contact.name_company)}</option>`;
+    }
+    return html;
+}
+
+function renderSummary(counts) {
+    const labels = [
+        ["total", "Rows"],
+        ["manufacturer", "Manufacturer"],
+        ["responsible_person", "Responsible person"],
+        ["manufacturer_missing", "Manufacturer missing"],
+        ["contact_review_required", "Match review"],
+        ["ai_filled", "AI filled"],
+        ["identifier_required", "Identifier missing"]
+    ];
+    const target = document.getElementById("plan-summary");
+    target.innerHTML = labels.map(([key, label]) => `
+        <div class="gpsr-stat"><strong>${counts[key] || 0}</strong><span>${label}</span></div>
+    `).join("");
+    target.hidden = false;
+}
+
+function renderRows() {
+    const body = document.getElementById("plan-body");
+    const pending = gpsrItems
+        .map((item, index) => ({item, index}))
+        .filter(({item}) => !isCompleted(item));
+    const completed = gpsrItems
+        .map((item, index) => ({item, index}))
+        .filter(({item}) => isCompleted(item));
+
+    body.innerHTML = pending.map(({item, index}) => {
+        const selected = item.selectedContactId || item.suggested_contact_id || "";
+        const contact = contactById(item.kind, selected);
+        const identifier = item.identifier ?? contact?.email_or_url ?? "";
+        const kindLabel = item.kind === "manufacturer" ? "Manufacturer" : "Responsible person";
+        const checked = item._selected ? " checked" : "";
+        return `
+            <tr data-index="${index}">
+                <td><input type="checkbox" class="row-select"${checked}></td>
+                <td><strong>${escapeHtml(item.code || item.country)}</strong><div class="gpsr-meta">${escapeHtml(item.marketplace_id)}</div></td>
+                <td><strong>${escapeHtml(item.asin)}</strong><div>${escapeHtml(item.sku)}</div><div class="gpsr-meta">${escapeHtml(item.product_title)}</div></td>
+                <td>${escapeHtml(item.manufacturer || "Not found")}</td>
+                <td>${escapeHtml(kindLabel)}<div class="gpsr-meta">${escapeHtml(item.policy)}</div></td>
+                <td>
+                    <select class="form-select form-select-sm contact-select">${contactOptions(item)}</select>
+                    <div class="gpsr-meta contact-address">${escapeHtml(contact?.address || "")}</div>
+                </td>
+                <td><input class="form-control form-control-sm identifier-input" type="text" value="${escapeHtml(identifier)}" placeholder="New or existing contact email"></td>
+                <td class="gpsr-status">${statusMarkup(item)}</td>
+            </tr>
+        `;
+    }).join("");
+
+    body.querySelectorAll("tr").forEach(row => {
+        const index = Number(row.dataset.index);
+        const item = gpsrItems[index];
+        const select = row.querySelector(".contact-select");
+        const identifierInput = row.querySelector(".identifier-input");
+        select.addEventListener("change", () => {
+            item.selectedContactId = select.value;
+            const contact = contactById(item.kind, select.value);
+            item.identifier = contact?.email_or_url || "";
+            item._selected = Boolean(select.value && item.identifier);
+            identifierInput.value = item.identifier;
+            row.querySelector(".contact-address").textContent = contact?.address || "";
+            item.uiState = select.value ? (item.identifier ? "ready" : "identifier_required") : "contact_review_required";
+            row.querySelector(".gpsr-status").innerHTML = statusMarkup(item);
+            row.querySelector(".row-select").checked = item._selected;
+            updateProcessButton();
+        });
+        row.querySelector(".row-select").addEventListener("change", event => {
+            item._selected = event.target.checked;
+            updateProcessButton();
+        });
+        identifierInput.addEventListener("input", () => {
+            const selectedId = item.selectedContactId || item.suggested_contact_id || "";
+            const identifier = identifierInput.value.trim();
+            const contact = contactById(item.kind, selectedId);
+            if (contact) contact.email_or_url = identifier;
+            gpsrItems.forEach((candidate, candidateIndex) => {
+                const candidateId = candidate.selectedContactId || candidate.suggested_contact_id || "";
+                if (candidateId !== selectedId) return;
+                candidate.identifier = identifier;
+                candidate._selected = Boolean(candidateId && identifier);
+                candidate.uiState = identifier ? "ready" : "identifier_required";
+                candidate.statusDetail = "";
+                const candidateRow = document.querySelector(`#plan-body tr[data-index="${candidateIndex}"]`);
+                if (candidateRow) {
+                    const candidateInput = candidateRow.querySelector(".identifier-input");
+                    if (candidateInput !== identifierInput) candidateInput.value = identifier;
+                    candidateRow.querySelector(".row-select").checked = candidate._selected;
+                    candidateRow.querySelector(".gpsr-status").innerHTML = statusMarkup(candidate);
+                }
+            });
+            updateProcessButton();
+        });
+    });
+
+    const completedBody = document.getElementById("completed-body");
+    completedBody.innerHTML = completed.map(({item}) => {
+        const selected = item.selectedContactId || item.suggested_contact_id || "";
+        const contact = contactById(item.kind, selected);
+        const kindLabel = item.kind === "manufacturer" ? "Manufacturer" : "Responsible person";
+        return `
+            <tr>
+                <td><strong>${escapeHtml(item.code || item.country)}</strong><div class="gpsr-meta">${escapeHtml(item.marketplace_id)}</div></td>
+                <td><strong>${escapeHtml(item.asin)}</strong><div>${escapeHtml(item.sku)}</div><div class="gpsr-meta">${escapeHtml(item.product_title)}</div></td>
+                <td>${escapeHtml(item.manufacturer || "Not found")}</td>
+                <td>${escapeHtml(kindLabel)}<div class="gpsr-meta">${escapeHtml(item.policy)}</div></td>
+                <td>${escapeHtml(contact?.name_company || "")}${contact?.address ? `<div class="gpsr-meta">${escapeHtml(contact.address)}</div>` : ""}</td>
+                <td>${escapeHtml(item.identifier || contact?.email_or_url || "")}</td>
+                <td class="gpsr-status">${statusMarkup(item)}</td>
+            </tr>
+        `;
+    }).join("");
+
+    document.getElementById("pending-count").textContent = pending.length;
+    document.getElementById("completed-count").textContent = completed.length;
+    document.getElementById("pending-heading").hidden = pending.length === 0;
+    document.getElementById("plan-table-wrap").hidden = pending.length === 0;
+    document.getElementById("completed-section").hidden = completed.length === 0;
+    document.getElementById("plan-actions").hidden = pending.length === 0;
+    document.getElementById("select-all").checked = pending.length > 0 && pending.every(({item}) => item._selected);
+    updateProcessButton();
+}
+
+function updateRow(index) {
+    const row = document.querySelector(`#plan-body tr[data-index="${index}"]`);
+    if (row) row.querySelector(".gpsr-status").innerHTML = statusMarkup(gpsrItems[index]);
+}
+
+function updateProcessButton() {
+    document.getElementById("process-selected").disabled = !gpsrItems.some(item => !isCompleted(item) && item._selected);
+}
+
+function logLine(message) {
+    const log = document.getElementById("gpsr-log");
+    log.style.display = "block";
+    log.textContent += `${new Date().toLocaleTimeString()} ${message}\n`;
+    log.scrollTop = log.scrollHeight;
+}
+
+function amazonDetail(data) {
+    const issues = data?.preview?.issues || data?.amazon_response?.issues || [];
+    if (issues.length) return issues.map(issue => issue.message || issue.code).join(" | ");
+    return data?.error || "";
+}
+
+function pause(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function readJsonResponse(response) {
+    const raw = await response.text();
+    try {
+        return raw ? JSON.parse(raw) : {};
+    } catch {
+        throw new Error(`Server returned ${response.status} ${response.statusText || "instead of JSON"}`);
+    }
+}
+
+async function executeRow(index) {
+    const item = gpsrItems[index];
+    const contactId = item.selectedContactId || item.suggested_contact_id || "";
+    if (!contactId || !item.identifier) {
+        item.uiState = contactId ? "identifier_required" : "contact_review_required";
+        item.statusDetail = "";
+        updateRow(index);
+        return false;
+    }
+
+    item.uiState = "running";
+    item.statusDetail = "Validating; submits automatically if accepted";
+    updateRow(index);
+    try {
+        const response = await fetch("/amazon/gpsr/submit-item", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+            body: JSON.stringify({
+                work_token: item.work_token,
+                contact_id: contactId,
+                identifier: item.identifier,
+                confirmed: true
+            })
+        });
+        const data = await readJsonResponse(response);
+        item.uiState = data.status || (response.ok ? "submitted" : "error");
+        item.statusDetail = amazonDetail(data);
+        if (isCompleted(item)) item._selected = false;
+        logLine(`${item.code} ${item.sku} ${item.kind}: ${item.uiState}${item.statusDetail ? ` - ${item.statusDetail}` : ""}`);
+        renderRows();
+        return response.ok;
+    } catch (error) {
+        item.uiState = "error";
+        item.statusDetail = error.message;
+        updateRow(index);
+        updateProcessButton();
+        logLine(`${item.code} ${item.sku}: ${error.message}`);
+        return false;
+    }
+}
+
+async function processSelected() {
+    const selected = [];
+    document.querySelectorAll("#plan-body tr").forEach(row => {
+        const index = Number(row.dataset.index);
+        const checked = row.querySelector(".row-select").checked;
+        gpsrItems[index]._selected = checked;
+        if (checked) selected.push(index);
+    });
+    if (!selected.length) return;
+    if (!window.confirm(`Validate ${selected.length} GPSR update(s) and immediately submit each one Amazon accepts?`)) return;
+
+    const label = document.getElementById("progress-label");
+    const button = document.getElementById("process-selected");
+    button.disabled = true;
+    for (let position = 0; position < selected.length; position += 1) {
+        label.textContent = `Validating and submitting ${position + 1} / ${selected.length}`;
+        await executeRow(selected[position]);
+        if (position < selected.length - 1) await pause(1100);
+    }
+    const completedCount = selected.filter(index => isCompleted(gpsrItems[index])).length;
+    label.textContent = `Done: ${completedCount} completed, ${selected.length - completedCount} need attention`;
+    renderRows();
+}
+
+document.getElementById("build-plan").addEventListener("click", async () => {
+    const files = document.getElementById("gpsr-files").files;
+    if (!files.length) return;
+    const button = document.getElementById("build-plan");
+    button.disabled = true;
+    button.textContent = "Building...";
+    const form = new FormData();
+    for (const file of files) form.append("files", file);
+    try {
+        const response = await fetch("/amazon/gpsr/plan", {
+            method: "POST",
+            headers: {"X-CSRFToken": csrfToken},
+            body: form
+        });
+        const data = await readJsonResponse(response);
+        if (!response.ok) throw new Error(data.error || "Could not build GPSR plan");
+        gpsrItems = data.items.map(item => {
+            const contactId = item.selectedContactId || item.suggested_contact_id || "";
+            const contact = (data.contacts[item.kind] || []).find(candidate => candidate.contact_id === contactId);
+            return {
+                ...item,
+                identifier: item.identifier ?? contact?.email_or_url ?? "",
+                _selected: Boolean(contactId && (item.identifier ?? contact?.email_or_url ?? ""))
+            };
+        });
+        contactsByKind = data.contacts;
+        renderSummary(data.counts);
+        renderRows();
+        if (data.counts.ai_checked) {
+            logLine(`AI checked ${data.counts.ai_checked} contact name(s), verified ${data.counts.ai_verified_contacts}, and generated ${data.counts.guessed_domains} manufacturer-domain fallback(s).`);
+        } else {
+            logLine("AI lookup was not needed because every manufacturer matched the shared saved-contact pool.");
+        }
+        if (data.counts.ai_filled) logLine(`AI filled ${data.counts.ai_filled} requirement row(s) from public sources.`);
+        if (data.ai_warning) logLine(data.ai_warning);
+        logLine(`Plan built with ${data.counts.total} unique contact requirement(s).`);
+    } catch (error) {
+        logLine(error.message);
+    } finally {
+        button.disabled = false;
+        button.textContent = "Build plan";
+    }
+});
+
+document.getElementById("select-all").addEventListener("change", event => {
+    document.querySelectorAll("#plan-body .row-select").forEach(box => {
+        box.checked = event.target.checked;
+        const index = Number(box.closest("tr").dataset.index);
+        gpsrItems[index]._selected = event.target.checked;
+    });
+    updateProcessButton();
+});
+document.getElementById("process-selected").addEventListener("click", processSelected);
+</script>
+{% endblock %}

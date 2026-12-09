@@ -1,0 +1,62 @@
+.fba-search-results { list-style: none; padding: 0; margin: 0 0 16px; max-height: 300px; overflow-y: auto; border: 1px solid #e2e7ef; border-radius: 6px; }
+.fba-search-results:empty { display: none; }
+.fba-search-results li + li { border-top: 1px solid #edf0f5; }
+.fba-search-results button { width: 100%; text-align: left; color: #30359a; text-decoration: none; padding: 10px 14px; }
+.fba-search-results button:hover, .fba-search-results button:focus { background: #f0f1ff; }
+.fba-new-page { background: #f4f6fa; color: #243046; font-family: "Segoe UI", Arial, sans-serif; }
+.fba-workspace { max-width: 1400px; margin: 0 auto; padding: 12px 16px 40px; }
+.fba-workspace-layout { display: grid; grid-template-columns: 270px minmax(0,1fr); gap: 22px; align-items: start; }
+.fba-sidebar { position: sticky; top: 18px; padding: 18px; background: #fff; border: 1px solid #e2e7ef; border-radius: 11px; }
+.fba-sidebar h2 { font-size: 18px; margin-bottom: 14px; }
+.fba-sidebar nav { display: grid; gap: 10px; max-height: 70vh; overflow-y: auto; background: transparent; padding: 0; box-shadow: none; }
+.fba-job-card { position: relative; min-width: 0; }
+.fba-job { width: 100%; text-align: left; border: 1px solid #e2e7ef; border-radius: 8px; padding: 12px; color: #243046; background: #fff; }
+.fba-remove-draft { position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #778297; }
+.fba-remove-draft:hover { color: #b94747; background: #fff0f0; }
+.fba-job.active { border-color: #30359a; background: #f4f4ff; }
+.fba-job strong, .fba-job small { display: block; overflow-wrap: anywhere; }
+.fba-job small { color: #778297; margin: 5px 0; }
+.fba-job-status { display: inline-block; padding-right: 25px; font-size: 12px; color: #30359a; }
+.fba-job-status.attention { color: #b94747; }
+.fba-job-status.done { color: #278061; }
+.fba-editor { min-width: 0; }
+.fba-clone-options { display: flex; flex-wrap: wrap; gap: 12px; margin: 15px 0; }
+.fba-clone-options label { display: flex; align-items: center; gap: 7px; padding: 9px 12px; background: #f9fafd; border: 1px solid #e2e7ef; border-radius: 6px; }
+.fba-clone-options input { accent-color: #30359a; }
+@media(max-width: 1000px) { .fba-workspace-layout { grid-template-columns: 1fr; } .fba-sidebar { position: static; } .fba-sidebar nav { display: flex; overflow-x: auto; max-height: none; } .fba-job-card { flex: 0 0 200px; } .fba-job { min-width: 200px; width: 200px; } }
+.fba-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 15px 0 25px; }
+.fba-eyebrow { color: #707d95; font-size: 11px; font-weight: 700; letter-spacing: 1.6px; margin-bottom: 9px; }
+.fba-heading h1 { text-align: left; color: #202b40; font-size: 31px; font-weight: 650; margin: 0 0 7px; }
+.fba-heading p { color: #778297; margin: 0; }
+.fba-panel { background: white; border: 1px solid #e2e7ef; border-radius: 11px; padding: 24px; margin-bottom: 22px; }
+.fba-panel h2 { font-size: 22px; font-weight: 650; margin-bottom: 18px; }
+.fba-panel h3 { font-size: 18px; }
+.fba-panel p { color: #66748c; }
+.fba-panel label { font-weight: 600; margin-bottom: 8px; }
+.fba-panel small { display: block; color: #778297; overflow-wrap: anywhere; }
+.fba-workspace .btn-primary { background: #30359a; border-color: #30359a; }
+.fba-panel input:focus-visible, .fba-panel select:focus-visible, .fba-workspace button:focus-visible, .fba-workspace a:focus-visible { outline: 3px solid #bbc4ef; outline-offset: 2px; }
+.fba-progress ol { display: grid; grid-template-columns: repeat(5,1fr); list-style: none; padding: 0; gap: 12px; }
+.fba-progress li { display: flex; gap: 10px; align-items: center; color: #8691a4; }
+.fba-progress li span { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 50%; background: #f1f3f8; }
+.fba-progress li.active { color: #30359a; }
+.fba-progress li.active span { background: #30359a; color: white; }
+.fba-progress li.complete { color: #278061; }
+.fba-progress li.complete span { background: #e5f5ee; }
+.fba-progress .progress { height: 7px; background: #edf0f5; }
+.fba-progress .progress-bar { background: #30359a; }
+.fba-next { margin-top: 20px; }
+.fba-next p { margin: 5px 0 0; }
+.fba-plan { font-size: 13px; margin: 15px 0 0; overflow-wrap: anywhere; }
+.fba-listing { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 18px 0; border-bottom: 1px solid #edf0f5; }
+.fba-listing img { width: 60px; height: 60px; object-fit: contain; }
+.fba-listing > div { flex: 1; min-width: 180px; }
+.fba-listing select { width: 160px; }
+.fba-listing input { width: 90px; }
+.fba-box { padding: 20px 0; border-bottom: 1px solid #edf0f5; }
+.fba-box h3 { overflow-wrap: anywhere; }
+.fba-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+.fba-actions { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-top: 22px; padding-top: 18px; border-top: 1px solid #edf0f5; color: #778297; }
+.fba-panel fieldset { min-width: 0; }
+.fba-panel .table { margin-top: 20px; color: #53617a; }
+@media(max-width: 700px) { .fba-workspace { padding: 0 0 24px; } .fba-heading, .fba-actions { flex-direction: column; align-items: flex-start; } .fba-panel { padding: 17px; } .fba-progress ol { grid-template-columns: 1fr; } .fba-grid { grid-template-columns: repeat(2,1fr); } }

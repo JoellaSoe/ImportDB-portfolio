@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Voorraad · ImportToys{% endblock %}
+{% block body_class %}voorraad-page{% endblock %}
+{% block extra_styles %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/voorraad-landing.css', v='2') }}">
+{% endblock %}
+{% block content %}
+<main class="voorraad-workspace">
+    <div class="voorraad-heading">
+        <div class="voorraad-eyebrow">IMPORTTOYS · MAGAZIJNBEHEER</div>
+        <h1>Voorraad</h1>
+        <p>Bekijk producten en stellingen, of werk je pallets bij.</p>
+    </div>
+    <section class="voorraad-panel" aria-labelledby="voorraad-search-title">
+        <div class="voorraad-panel-heading">
+            <h2 id="voorraad-search-title">Voorraad zoeken</h2>
+            <p>Kies een locatie en zoek op stellingen of producten.</p>
+        </div>
+        <form id="search-form" action="{{ url_for('search') }}" method="GET">
+            {{ form.hidden_tag() }}
+            <div class="voorraad-location voorraad-field">
+                <label class="form-label" for="location-select">Locatie</label>
+                {{ form.location(class="form-select", id="location-select") }}
+                {% for error in form.location.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="voorraad-search-fields">
+                <div class="voorraad-field">
+                    <label class="form-label" for="stelling-select">Stellingen</label>
+                    {{ form.stelling(class="form-select", multiple=true, id="stelling-select", aria_describedby="voorraad-search-help") }}
+                    {% for error in form.stelling.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="voorraad-field">
+                    <label class="form-label" for="product-select">Producten</label>
+                    {{ form.product(class="form-select", multiple=true, id="product-select", aria_describedby="voorraad-search-help") }}
+                    {% for error in form.product.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+            <div class="voorraad-search-footer">
+                <p id="voorraad-search-help">Selecteer stellingen óf producten om de voorraad te bekijken.</p>
+                <button type="submit" class="btn voorraad-search-button">Zoeken</button>
+            </div>
+        </form>
+        <nav class="voorraad-tools" aria-label="Magazijnacties">
+            <h2>Magazijnacties</h2>
+            <div class="voorraad-tool-buttons">
+                <a class="btn voorraad-tool-button" href="{{ url_for('move_pallets') }}">Pallets verplaatsen <span aria-hidden="true">↗</span></a>
+                <a class="btn voorraad-tool-button" href="{{ url_for('bulk_set_pallet_size') }}">Bulk pallet size <span aria-hidden="true">↗</span></a>
+                <a class="btn voorraad-tool-button" href="{{ url_for('nonstickered') }}">Niet gestickerd <span aria-hidden="true">↗</span></a>
+                <a class="btn voorraad-tool-button" href="{{ url_for('empty_stellingen_page') }}">Lege stellingen <span aria-hidden="true">↗</span></a>
+            </div>
+        </nav>
+    </section>
+</main>
+{% endblock %}
+{% block extra_scripts %}
+    <script>
+        $(document).ready(function () {
+            // Function to close Select2 dropdowns when clicking outside
+            $(document).on('mouseup', function (e) {
+                var $target = $(e.target);
+
+                // Check if the click is outside any Select2 container
+                if ($('.select2-container--open').length > 0) {  // Check if dropdown is open
+                    if (
+                        !$target.closest('.select2-container').length && // Not inside Select2 dropdown
+                        !$target.closest('.select2-selection').length    // Not on Select2 input
+                    ) {
+                        // Close all open Select2 dropdowns
+                        $('select').select2('close');
+                    }
+                }
+            });
+
+
+            // Initialize Select2 for Location
+            $('#location-select').select2({
+                dropdownParent: $('#location-select').closest('.voorraad-field'),
+                placeholder: 'Selecteer een locatie',
+                allowClear: true
+            });
+
+
+            // Initialize Select2 for Stellingen with AJAX based on selected location
+            $('#stelling-select').select2({
+                dropdownParent: $('#stelling-select').closest('.voorraad-field'),
+                placeholder: 'Selecteer stellingen',
+                ajax: {
+                    url: "{{ url_for('get_stellingen_by_location') }}",
+                    dataType: 'json',
+                    delay: 250,
+                    data: function (params) {
+                        var location = $('#location-select').val();
+                        return {
+                            location: location,
+                            q: params.term,  // search term
+                            page: params.page || 1  // for pagination
+                        };
+                    },
+                    processResults: function (data, params) {
+                        params.page = params.page || 1;
+
+                        return {
+                            results: data.results,
+                            pagination: {
+                                more: false  // Adjust if implementing pagination
+                            }
+                        };
+                    },
+                    cache: true
+                },
+                allowClear: true,
+                closeOnSelect: false, // Keeps the dropdown open after selection
+                tags: false, // Disables custom tag creation
+                language: {
+                    noResults: function () {
+                        return "Geen stellingen gevonden.";
+                    },
+                    searching: function () {
+                        return "Zoeken...";
+                    }
+                }
+            });
+
+            // Initialize Select2 for Products
+            $('#product-select').select2({
+                dropdownParent: $('#product-select').closest('.voorraad-field'),
+                placeholder: 'Selecteer producten',
+                ajax: {
+                    url: "{{ url_for('search_products') }}",
+                    dataType: 'json',
+                    delay: 250,
+                    data: function (params) {
+                        return {
+                            q: params.term, // search term
+                            page: params.page || 1
+                        };
+                    },
+                    processResults: function (data, params) {
+                        params.page = params.page || 1;
+
+                        return {
+                            results: data.results,
+                            pagination: {
+                                more: false  // Adjust if implementing pagination
+                            }
+                        };
+                    },
+                    cache: true
+                },
+                allowClear: true,
+                closeOnSelect: false, // Keeps the dropdown open after selection
+                tags: false, // Disables custom tag creation
+                language: {
+                    noResults: function () {
+                        return "Geen producten gevonden.";
+                    },
+                    searching: function () {
+                        return "Zoeken...";
+                    }
+                }
+            });
+
+            // Reset Stellingen when Location changes
+            $('#location-select').on('change', function () {
+                $('#stelling-select').val(null).trigger('change');
+            });
+        });
+
+    </script>
+{% endblock %}

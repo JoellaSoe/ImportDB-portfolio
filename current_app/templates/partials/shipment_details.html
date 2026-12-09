@@ -1,0 +1,237 @@
+<div class="shipment-content">
+    <div class="shipment-content">
+        <!-- Expandable content: show status, plan ID, boxes, etc. -->
+        <div class="meta">
+        <strong>Status:</strong> {{ ship['shipment_status'] }}<br>
+        <strong>Shipment ID:</strong> {{ ship['shipment_id'] }}<br>
+        <strong>Plan ID:</strong> {{ ship['plan_id'] }}
+        </div>
+
+        <!-- Print Labels Buttons -->
+        <div class="actions">
+        <button onclick="window.open('/auto_print_labels/{{ ship['shipment_id'] }}', '_blank');" class="active-button">
+            Print Labels
+        </button>
+        {% if ship['dpd_labels'] and ship['dpd_labels']|length > 0 %}
+            <a href="{{ url_for('view_dpd_data', shipment_id=ship['shipment_id']) }}" target="_blank">DPD Labels bekijken</a>
+        {% endif %}
+
+        <button onclick="window.open('/packing_slip/{{ ship['shipment_id'] }}', '_blank');" class="active-button">
+            Print Packing Slip
+        </button>
+        <form method="POST" action="{{ url_for('decrease_shipment_inventory', shipment_id=ship['shipment_id']) }}" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if ship['subtracted'] == 1 %}
+            <button type="submit" class="disabled-button" disabled>Afboeken</button>
+            {% elif ship['shipment_status'] == 'CANCELLED' %}
+            <button type="submit" class="disabled-button" disabled>Afboeken blocked: Cancelled</button>
+            {% else %}
+            <button type="submit" class="active-button">Afboeken</button>
+            {% endif %}
+        </form>
+        <form
+          id="cancel-form-{{ ship['plan_id'] }}"
+          action="{{ url_for('cancel_shipment', inbound_plan_id=ship['plan_id']) }}"
+          method="post"
+          style="display:inline"
+        >
+          <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+          {% if ship['shipment_status'] == 'CANCELLED' %}
+            <button
+              type="button"
+              class="disabled-button"
+              disabled
+            >
+              Cancelled
+            </button>
+          {% else %}
+            <button
+              type="button"
+              class="active-button cancel-button"
+              data-plan-id="{{ ship['plan_id'] }}"
+            >
+              Cancel FBA
+            </button>
+          {% endif %}
+        </form>
+
+        <form
+          id="tracking-checked-form-{{ ship['shipment_id'] }}"
+          action="{{ url_for('mark_amazon_tracking_checked', shipment_id=ship['shipment_id']) }}"
+          method="post"
+          style="display:inline"
+        >
+          <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+          {% if ship['tracking_checked_at'] %}
+            <button
+              type="button"
+              class="disabled-button"
+              disabled
+            >
+              Tracking checked
+            </button>
+          {% else %}
+            <button
+              type="button"
+              class="active-button tracking-checked-button"
+              data-shipment-id="{{ ship['shipment_id'] }}"
+            >
+              Mark tracking checked in Amazon
+            </button>
+          {% endif %}
+        </form>
+        {% if ship['tracking_checked_at'] %}
+          <small class="tracking-checked-meta">
+            by {{ ship['tracking_checked_by'] or 'unknown' }} at {{ ship['tracking_checked_at'] }}
+          </small>
+        {% endif %}
+
+        <div class="override">
+            <button id="print-product-labels-{{ ship['shipment_id'] }}"
+                    onclick="handlePrintProductLabels('{{ ship['shipment_id'] }}')"
+                    {% if ship['disable_print_product_labels'] %}
+                    disabled class="disabled-button"
+                    {% else %}
+                    class="active-button"
+                    {% endif %}>
+                Print Product Labels
+            </button>
+
+            <br>
+            <input type="checkbox" id="show-qty-popup-{{ ship['shipment_id'] }}">
+            <label for="show-qty-popup-{{ ship['shipment_id'] }}">Adjust sticker quantities first</label>
+
+            {% if ship['disable_print_product_labels'] %}
+            <br>
+            <input type="checkbox" id="override-{{ ship['shipment_id'] }}"
+                    onchange="toggleOverride('{{ ship['shipment_id'] }}')">
+            <label for="override-{{ ship['shipment_id'] }}">Override stickered block</label>
+            {% endif %}
+        </div>
+
+        <div id="qty-popup-{{ ship['shipment_id'] }}" class="qty-popup" style="display:none;">
+            <div class="qty-popup-inner">
+                <h3>Adjust Sticker Quantities</h3>
+
+                <form id="qty-form-{{ ship['shipment_id'] }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    {% if ship['boxes'] and ship['boxes']|length > 0 %}
+                      {% for b in ship['boxes'] %}
+                          {% for n in range(b['count']) %}
+                              {% set physical_box_id = b['boxId'] ~ '_' ~ n %}
+                              {% for i in b['items'] %}
+                                  {% set product_title = get_product_title(i['asin']) %}
+                                  <div class="qty-row">
+                                      <span>
+                                          {{ product_title or 'No title available' }}<br>
+                                          Box: {{ physical_box_id }}<br>
+                                          MSKU: {{ i['msku'] }} |
+                                          ASIN: {{ i['asin'] }} |
+                                          FNSKU: {{ i['fnsku'] }} |
+                                          Original qty: {{ i['quantity'] }}
+                                      </span>
+
+                                      <input
+                                          type="number"
+                                          name="qty_{{ physical_box_id }}__{{ i['fnsku'] }}"
+                                          value="{{ i['quantity'] }}"
+                                          min="0">
+                                  </div>
+                              {% endfor %}
+                          {% endfor %}
+                      {% endfor %}
+                    {% else %}
+                        <p>No items found to print labels for.</p>
+                    {% endif %}
+                </form>
+
+                <button class="active-button" onclick="confirmQtyAndPrint('{{ ship['shipment_id'] }}')">
+                    Continue &amp; Print
+                </button>
+            </div>
+        </div>
+
+
+
+        <h3>Boxes</h3>
+        {% if ship.tracking_items and ship.tracking_items|length > 0 %}
+          <ul>
+            {% for item in ship.tracking_items %}
+              <li style="color: black; margin-bottom: .5em;">
+                <strong>Box ID:</strong> {{ item.boxId }}
+                – <strong>Tracking ID:</strong> {{ item.trackingId }}
+                &nbsp;&nbsp;
+                <a
+                  href="{{ url_for('reprint_dpd_label',
+                                  shipment_id=ship['shipment_id'],
+                                  box_id=item.boxId) }}"
+                  target="_blank"
+                  class="active-button"
+                >
+                  Re-print DPD Label
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>No tracking information available.</p>
+        {% endif %}
+        <button type="button"
+                class="active-button btn-tracking-history"
+                data-shipment-id="{{ ship['shipment_id'] }}">
+          Tracking history
+        </button>
+        <div id="tracking-history-{{ ship['shipment_id'] }}" class="tracking-history" style="display:none;">
+          <div class="th-content"></div>
+        </div>
+
+        {% if ship['boxes'] and ship['boxes']|length > 0 %}
+          {% for b in ship['boxes'] %}
+            <div class="box">
+              <h4>{{ b['count'] }} Box{{ 'es' if b['count'] > 1 else '' }} with same dimensions & items</h4>
+              <p>
+                <strong>Dimensions:</strong> {{ b['dimensions'] }}<br>
+                <strong>Weight:</strong> {{ b['weight'] }}
+              </p>
+
+              <h5>Items in These {{ b['count'] }} Box(es)</h5>
+              {% if b['items'] and b['items']|length > 0 %}
+                <ul>
+                  {% for i in b['items'] %}
+                    <li>
+                      {% set product_title = get_product_title(i['asin']) %}
+                      {% set id = get_product_id(i['asin']) %}
+                      {% if product_title and id %}
+                        <a href="{{ url_for('product_detail', idProductInfo=id) }}" class="btn btn-info">
+                          {{ product_title }}
+                        </a>
+                      {% elif product_title %}
+                        {{ product_title }}
+                      {% else %}
+                        <span>No Title Available</span>
+                      {% endif %}
+                      &ndash; MSKU: {{ i['msku'] }}
+                      &ndash; ASIN: {{ i['asin'] }}
+                      &ndash; FNSKU: {{ i['fnsku'] }}<br>
+                      &ndash; Qty: {{ i['quantity'] }}<br>
+                      {% set image = get_product_image(i['asin']) %}
+                      {% if image %}
+                        <img src="{{ image }}" alt="Image for {{ i['asin'] }}" class="product-image">
+                      {% else %}
+                        <span>No image available</span>
+                      {% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p>No items found in these boxes.</p>
+              {% endif %}
+            </div>
+          {% endfor %}
+        {% else %}
+          <p>No box data available.</p>
+        {% endif %}
+    </div>
+
+  </div>

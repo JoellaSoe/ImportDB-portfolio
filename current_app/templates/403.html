@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}403 Forbidden{% endblock %}
+
+{% block content %}
+<div class="error-container text-center py-5">
+  <div class="error-code display-1 fw-bold">403</div>
+  <div class="error-message fs-4 mt-3">
+    Forbidden: You don't have permission to access this resource.
+  </div>
+  <div class="home-link mt-4">
+    <a href="{{ url_for('search_results') }}" class="btn btn-primary">
+      Return to Home
+    </a>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_styles %}
+<style>
+  body {
+      background-color: #f8f9fa;
+      color: #343a40;
+  }
+  .error-container {
+      display: inline-block;
+      padding: 30px;
+      border: 1px solid #dee2e6;
+      border-radius: .25rem;
+      background-color: #ffffff;
+      margin-top: 100px;
+  }
+</style>
+{% endblock %}

@@ -1,0 +1,320 @@
+/* Body styles */
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f5f5f5;
+    color: #0D1188;
+    padding: 20px;
+}
+
+/* Header and navigation styles */
+header {
+    background-color: #0D1188;
+    padding: 10px 0;
+    margin-bottom: 20px;
+}
+
+/* Navigation bar styles */
+nav {
+    display: flex;
+    align-items: center;
+    background-color: #0D1188;
+    padding: 10px;
+}
+
+nav ul li {
+    list-style-type: none;
+    padding: 0;
+}
+
+nav > ul.nav-center {
+    display: flex;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    flex-grow: 1; /* Allows the ul to grow and fill space */
+    justify-content: center; /* Centers the navigation items */
+}
+
+nav > ul.nav-center > li {
+    margin: 0 15px;
+    position: relative; /* For dropdown positioning */
+}
+
+nav > a.nav-logout {
+    margin-left: auto; /* Pushes the "Log Out" link to the far right */
+}
+
+nav a {
+    color: #fff;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+nav a:hover {
+    text-decoration: underline;
+}
+
+nav ul.nav-center li.dropdown {
+    position: relative;
+}
+
+/* Make dropdown toggle easier to tap */
+nav ul.nav-center li.dropdown > a {
+    padding-right: 22px;
+    cursor: pointer;
+}
+
+/* Dropdown arrow styling (optional but helps on mobile) */
+nav ul.nav-center li.dropdown > a::after {
+    font-size: 0.8em;
+}
+
+nav ul.nav-center li .dropdown-content {
+    position: absolute;
+}
+
+.navbar-toggler-icon {
+    filter: invert(1);
+}
+
+
+/* Ensure dropdown-content is absolutely positioned on desktop */
+@media (min-width: 800px) {
+    nav ul.nav-center li .dropdown-content {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        background-color: #2430C4;
+        padding: 10px 0;
+        min-width: 160px;
+        border-radius: 0 0 4px 4px;
+        z-index: 2000;
+    }
+
+    nav ul.nav-center li .dropdown-content li a {
+        color: white;
+        display: block;
+        padding: 10px 14px;
+        white-space: nowrap;
+    }
+}
+
+/* Default hidden on all devices */
+nav ul.nav-center li .dropdown-content {
+    display: none;
+}
+
+/* Desktop hover behavior */
+@media (min-width: 800px) {
+    nav ul.nav-center li.dropdown:hover .dropdown-content {
+        display: block;
+    }
+}
+
+
+/* Mobile behavior – dropdown shown when .open is added by JS */
+@media (max-width: 799px) {
+    nav ul.nav-center li .dropdown-content {
+        position: static;
+        background-color: #2430C4; /* darker shade for mobile contrast */
+        border-top: 1px solid rgba(255,255,255,0.2);
+        width: 100%;
+    }
+
+    nav ul.nav-center li.dropdown.open .dropdown-content {
+        display: block;
+    }
+
+    /* Bigger tap targets */
+    nav ul.nav-center li .dropdown-content li a {
+        padding: 14px;
+        font-size: 1.1em;
+        color: #fff;
+    }
+
+    /* Slight highlight when tapping */
+    nav ul.nav-center li .dropdown-content li a:hover {
+        background-color: #0D1188;
+    }
+}
+
+/* Page title */
+h1 {
+    color: #333;
+}
+
+a {
+    color: #0066cc;
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+/* Removed float: left */
+.ProductDetail,
+.InventoryShopify,
+.AmazonSalesData,
+.AmazonCatalog,
+.AmazonListings,
+.Images {
+    background-color: #fff;
+    padding: 20px;
+    margin-bottom: 20px;
+    border-radius: 5px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+}
+
+/* Just an example: If you want them centered with a max width, uncomment:
+.ProductDetail,
+.InventoryShopify,
+.AmazonSalesData,
+.AmazonCatalog,
+.AmazonListings,
+.Images {
+    margin: 20px auto;
+    max-width: 900px;
+}
+*/
+
+.ProductNotes {
+    background-color: greenyellow;
+    height: 150px;
+    width: 500px;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.SearchBar {
+    padding: 10px;
+    width: 1000px;
+}
+
+.Options {
+    padding: 3px;
+}
+
+.Country {
+    background-color: #fff;
+    margin-bottom: 10px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    border-radius: 5px;
+    padding: 20px;
+}
+
+ul {
+    list-style-type: none;
+    padding: 0;
+}
+
+ul li {
+    padding: 5px 0;
+}
+
+h3, h4 {
+    color: #0066cc;
+}
+
+.ProductSKU {
+    background-color: #e9f7fc;
+    padding: 20px;
+    margin: 20px 0;
+    border-radius: 5px;
+    box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
+}
+
+.ProductSKU + .ProductSKU {
+    margin-top: 20px;
+}
+
+/* Ensure Select2 elements with the 'select2-large' class take full width */
+.select2-large {
+    width: auto !important;
+    max-width: 100%;
+}
+
+
+.select2-large .select2-selection {
+    font-size: 16px;
+    padding: 8px;
+}
+
+/* Adjust for better readability */
+.select2-large .select2-selection__rendered {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.select2-container--default .select2-results__option {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Images grid */
+.images-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.image-item {
+    flex: 1 1 200px;
+}
+
+.image-item img {
+    width: 100%;
+    height: auto;
+    border: 1px solid #ccc;
+    padding: 5px;
+    background-color: #f9f9f9;
+}
+
+.carousel-image {
+    max-width: 100%;
+    max-height: 400px;
+    object-fit: contain;
+    margin: 0 auto;
+}
+
+.thumbnail-container {
+    position: relative;
+    display: inline-block;
+    margin: 5px;
+}
+
+/* Wrap only the image and preview */
+.thumbnail-wrapper {
+    position: relative;
+}
+
+.needsbattery-wrapper {
+    display: block !important;
+}
+
+
+/* Hidden larger preview */
+.thumbnail-wrapper .large-preview {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 110%;  /* Adjust as needed */
+    z-index: 1000;
+    border: 1px solid #ccc;
+    background-color: #fff;
+    padding: 5px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+}
+
+/* Show the larger preview on hover over the wrapper */
+.thumbnail-wrapper:hover .large-preview {
+    display: block;
+}
+
+/* The thumbnail itself */
+.thumbnail {
+    max-width: 100px;
+    transition: transform 0.2s ease;
+}

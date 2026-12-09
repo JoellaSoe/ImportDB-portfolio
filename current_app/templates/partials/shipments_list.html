@@ -1,0 +1,31 @@
+{% if shipments and shipments|length > 0 %}
+{% for ship in shipments %}
+<details class="shipment-summary {% if ship['printed'] %}printed-details{% endif %}"
+         data-shipment-id="{{ ship['shipment_id'] }}"
+         data-printed="{{ 1 if ship['printed'] else 0 }}">
+  <summary>
+    <span title="Shipment name dates are shown in Amsterdam time">{{ (ship['shipment_name'] or "Unnamed Shipment")|amsterdam_shipment_name }}</span>
+    ({{ ship['shipment_confirmation_id'] or "N/A" }})
+    {% if ship['shipment_confirmation_id'] %}
+      <button
+        type="button"
+        class="copy-shipment-id"
+        title="Copy shipment confirmation ID"
+        aria-label="Copy shipment confirmation ID"
+        data-shipment-confirmation-id="{{ ship['shipment_confirmation_id'] }}"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="9" y="9" width="10" height="10" rx="2"></rect>
+          <path d="M5 15V7a2 2 0 0 1 2-2h8"></path>
+        </svg>
+      </button>
+    {% endif %}
+  </summary>
+  <div class="lazy-loader" id="details-{{ ship['shipment_id'] }}">
+    <em>Loading details...</em>
+  </div>
+</details>
+{% endfor %}
+{% else %}
+<p>No shipments found.</p>
+{% endif %}

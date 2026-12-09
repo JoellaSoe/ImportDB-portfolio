@@ -1,0 +1,505 @@
+{% extends "base.html" %}
+{% block title %}Issue #{{ issue.issue_id }}{% endblock %}
+
+{% macro yes_no_badge(value) -%}
+  {% if value %}
+    <span class="badge text-bg-success">Yes</span>
+  {% else %}
+    <span class="badge text-bg-secondary">No</span>
+  {% endif %}
+{%- endmacro %}
+
+{% macro user_name(user_id) -%}
+  {% if user_id %}
+    {{ user_labels.get(user_id, 'User #' ~ user_id) }}
+  {% else %}
+    —
+  {% endif %}
+{%- endmacro %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+      <div class="text-muted small">Issue #{{ issue.issue_id }}</div>
+      <h2 class="mb-1">{{ issue.title }}</h2>
+      <div class="d-flex flex-wrap gap-2">
+        <span class="badge {{ type_badges.get(issue.issue_type, 'text-bg-secondary') }}">{{ issue.issue_type }}</span>
+        <span class="badge {{ status_badges.get(issue.status, 'text-bg-secondary') }}">{{ issue.status }}</span>
+        {% if issue.worth_solving %}
+          <span class="badge text-bg-success">Worth solving</span>
+        {% else %}
+          <span class="badge text-bg-secondary">Not worth solving</span>
+        {% endif %}
+        <span class="badge text-bg-dark">Priority {{ issue.priority }}</span>
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('issues.issue_list') }}" class="btn btn-outline-secondary">Back to issues</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-xl-8">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span>Top summary</span>
+          <span class="text-muted small">Updated {{ issue.updated_at.strftime('%Y-%m-%d %H:%M') if issue.updated_at else '' }}</span>
+        </div>
+        <div class="card-body">
+          <div class="row g-3 mb-3">
+            <div class="col-md-4"><div class="small text-muted">Type</div><div>{{ issue.issue_type }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Status</div><div>{{ issue.status }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Priority</div><div>{{ issue.priority }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Worth solving</div><div>{{ 'Yes' if issue.worth_solving else 'No' }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Assigned to</div><div>{{ user_name(issue.assigned_to) }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Secondary owner</div><div>{{ user_name(issue.secondary_owner) }}</div></div>
+            <div class="col-md-6"><div class="small text-muted">Next action</div><div style="white-space: pre-wrap;">{{ issue.next_action or '—' }}</div></div>
+            <div class="col-md-6"><div class="small text-muted">Next action by</div><div>{{ user_name(issue.next_action_by) }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Amazon case ID</div><div>{{ issue.amazon_case_id or '—' }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Escalation case ID</div><div>{{ issue.escalation_case_id or '—' }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Amazon deadline</div><div>{{ issue.amazon_deadline.strftime('%Y-%m-%d %H:%M') if issue.amazon_deadline else '—' }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Waiting until</div><div>{{ issue.waiting_until.strftime('%Y-%m-%d %H:%M') if issue.waiting_until else '—' }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Claimed by</div><div>{{ user_name(issue.claimed_by) }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Created by</div><div>{{ user_name(issue.created_by) }}</div></div>
+          </div>
+
+          <form method="post" class="border rounded p-3 bg-light">
+            <input type="hidden" name="action" value="save_summary">
+            <div class="row g-2">
+              <div class="col-md-2">
+                <label class="form-label">Status</label>
+                <select class="form-select" name="status">
+                  {% for item in statuses %}
+                    <option value="{{ item }}" {% if issue.status == item %}selected{% endif %}>{{ item }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Priority</label>
+                <input class="form-control" type="number" min="1" max="5" name="priority" value="{{ issue.priority }}">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Assigned to</label>
+                <input class="form-control" type="number" name="assigned_to" value="{{ issue.assigned_to or '' }}">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Secondary owner</label>
+                <input class="form-control" type="number" name="secondary_owner" value="{{ issue.secondary_owner or '' }}">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Next action by</label>
+                <input class="form-control" type="number" name="next_action_by" value="{{ issue.next_action_by or '' }}">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Worth solving</label>
+                <select class="form-select" name="worth_solving">
+                  <option value="1" {% if issue.worth_solving %}selected{% endif %}>Yes</option>
+                  <option value="0" {% if not issue.worth_solving %}selected{% endif %}>No</option>
+                </select>
+              </div>
+              <div class="col-md-8">
+                <label class="form-label">Next action</label>
+                <input class="form-control" type="text" name="next_action" value="{{ issue.next_action or '' }}">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Amazon case ID</label>
+                <input class="form-control" type="text" name="amazon_case_id" value="{{ issue.amazon_case_id or '' }}">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Escalation case ID</label>
+                <input class="form-control" type="text" name="escalation_case_id" value="{{ issue.escalation_case_id or '' }}">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Amazon deadline</label>
+                <input class="form-control" type="datetime-local" name="amazon_deadline" value="{{ issue.amazon_deadline.strftime('%Y-%m-%dT%H:%M') if issue.amazon_deadline else '' }}">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Due date</label>
+                <input class="form-control" type="datetime-local" name="due_date" value="{{ issue.due_date.strftime('%Y-%m-%dT%H:%M') if issue.due_date else '' }}">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Waiting until</label>
+                <input class="form-control" type="datetime-local" name="waiting_until" value="{{ issue.waiting_until.strftime('%Y-%m-%dT%H:%M') if issue.waiting_until else '' }}">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Last Amazon update</label>
+                <input class="form-control" type="datetime-local" name="last_amazon_update_at" value="{{ issue.last_amazon_update_at.strftime('%Y-%m-%dT%H:%M') if issue.last_amazon_update_at else '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Unsolvable reason</label>
+                <select class="form-select" name="unsolvable_reason">
+                  <option value="">—</option>
+                  {% for reason in unsolvable_reasons %}
+                    <option value="{{ reason }}" {% if issue.unsolvable_reason == reason %}selected{% endif %}>{{ unsolvable_reason_labels[reason] }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-3 d-flex align-items-end">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="applies_to_all_marketplaces" value="1" id="applies_to_all_marketplaces" {% if issue.applies_to_all_marketplaces %}checked{% endif %}>
+                  <label class="form-check-label" for="applies_to_all_marketplaces">Applies to all marketplaces</label>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Actor user ID</label>
+                <input class="form-control" type="number" name="actor_user_id" placeholder="Optional">
+              </div>
+              <div class="col-12">
+                <button class="btn btn-primary" type="submit">Save summary</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-4">
+      <div class="card mb-3">
+        <div class="card-header">Ownership flow</div>
+        <div class="card-body">
+          <div class="row g-2 small mb-3">
+            <div class="col-12"><span class="text-muted">Assigned to:</span> {{ user_name(issue.assigned_to) }}</div>
+            <div class="col-12"><span class="text-muted">Secondary owner:</span> {{ user_name(issue.secondary_owner) }}</div>
+            <div class="col-12"><span class="text-muted">Next action by:</span> {{ user_name(issue.next_action_by) }}</div>
+            <div class="col-12"><span class="text-muted">Claimed by:</span> {{ user_name(issue.claimed_by) }}</div>
+          </div>
+
+          <div class="d-grid gap-3">
+            <form method="post" class="border rounded p-3">
+              <input type="hidden" name="action" value="claim_issue">
+              <label class="form-label">Claim user ID</label>
+              <input class="form-control mb-2" type="number" name="actor_user_id" value="{{ issue.claimed_by or issue.assigned_to or issue.created_by or '' }}">
+              <div class="form-text mb-2">Claim sets claimed_by and makes you the assigned owner. If next action owner is empty, it fills that too.</div>
+              <button class="btn btn-outline-primary w-100" type="submit">Claim issue</button>
+            </form>
+
+            <form method="post" class="border rounded p-3">
+              <input type="hidden" name="action" value="assign_issue">
+              <div class="row g-2">
+                <div class="col-12">
+                  <label class="form-label">Assigned to</label>
+                  <input class="form-control" type="number" name="assigned_to" value="{{ issue.assigned_to or '' }}">
+                </div>
+                <div class="col-12">
+                  <label class="form-label">Secondary owner</label>
+                  <input class="form-control" type="number" name="secondary_owner" value="{{ issue.secondary_owner or '' }}">
+                </div>
+                <div class="col-12">
+                  <label class="form-label">Actor user ID</label>
+                  <input class="form-control" type="number" name="actor_user_id" placeholder="Optional">
+                </div>
+                <div class="col-12">
+                  <button class="btn btn-outline-secondary w-100" type="submit">Assign issue</button>
+                </div>
+              </div>
+            </form>
+
+            <form method="post" class="border rounded p-3">
+              <input type="hidden" name="action" value="change_next_action_owner">
+              <div class="row g-2">
+                <div class="col-12">
+                  <label class="form-label">Next action by</label>
+                  <input class="form-control" type="number" name="next_action_by" value="{{ issue.next_action_by or '' }}">
+                </div>
+                <div class="col-12">
+                  <label class="form-label">Next action</label>
+                  <input class="form-control" type="text" name="next_action" value="{{ issue.next_action or '' }}">
+                </div>
+                <div class="col-12">
+                  <label class="form-label">Actor user ID</label>
+                  <input class="form-control" type="number" name="actor_user_id" placeholder="Optional">
+                </div>
+                <div class="col-12">
+                  <button class="btn btn-outline-dark w-100" type="submit">Change next action owner</button>
+                </div>
+              </div>
+            </form>
+
+            <form method="post" class="border rounded p-3 bg-light">
+              <input type="hidden" name="action" value="add_handoff_note">
+              <div class="row g-2">
+                <div class="col-md-4">
+                  <label class="form-label">User ID</label>
+                  <input class="form-control" type="number" name="user_id" placeholder="Optional">
+                </div>
+                <div class="col-md-8">
+                  <label class="form-label">Handoff note</label>
+                  <textarea class="form-control" rows="3" name="comment_text" required></textarea>
+                </div>
+                <div class="col-12">
+                  <button class="btn btn-outline-secondary w-100" type="submit">Add handoff note</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-header">Business logic</div>
+        <div class="card-body">
+          <div class="mb-2">
+            <div class="small text-muted">Suggested worth solving</div>
+            <div>{{ 'Yes' if business_suggestion.worth_solving else 'No' }}</div>
+          </div>
+          <div class="mb-2">
+            <div class="small text-muted">Suggested priority</div>
+            <div>{{ business_suggestion.priority }}{% if business_suggestion.score %} <span class="text-muted">(score {{ business_suggestion.score }})</span>{% endif %}</div>
+          </div>
+          <div class="small text-muted mb-1">Reasons</div>
+          <ul class="small mb-3">
+            {% for reason in business_suggestion.reasons %}
+              <li>{{ reason }}</li>
+            {% endfor %}
+          </ul>
+          <div class="d-grid gap-2">
+            <form method="post">
+              <input type="hidden" name="action" value="apply_business_logic">
+              <button class="btn btn-outline-primary w-100" type="submit">Apply business logic</button>
+            </form>
+            <form method="post">
+              <input type="hidden" name="action" value="refresh_business_data">
+              <button class="btn btn-outline-secondary w-100" type="submit">Refresh product / marketplace data</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-header">Status actions</div>
+        <div class="card-body d-grid gap-3">
+          <form method="post" class="border rounded p-3">
+            <input type="hidden" name="action" value="change_status">
+            <label class="form-label">Change status</label>
+            <select class="form-select mb-2" name="status">
+              {% for item in statuses %}
+                <option value="{{ item }}" {% if issue.status == item %}selected{% endif %}>{{ item }}</option>
+              {% endfor %}
+            </select>
+            <label class="form-label">Unsolvable reason</label>
+            <select class="form-select mb-2" name="unsolvable_reason">
+              <option value="">—</option>
+              {% for reason in unsolvable_reasons %}
+                <option value="{{ reason }}" {% if issue.unsolvable_reason == reason %}selected{% endif %}>{{ unsolvable_reason_labels[reason] }}</option>
+              {% endfor %}
+            </select>
+            <label class="form-label">Actor user ID</label>
+            <input class="form-control mb-2" type="number" name="actor_user_id" placeholder="Optional">
+            <button class="btn btn-outline-dark w-100" type="submit">Change status</button>
+          </form>
+
+          <form method="post" class="border rounded p-3 bg-success-subtle">
+            <input type="hidden" name="action" value="mark_resolved">
+            <label class="form-label">Resolution note</label>
+            <textarea class="form-control mb-2" rows="3" name="resolution_note"></textarea>
+            <label class="form-label">Actor user ID</label>
+            <input class="form-control mb-2" type="number" name="actor_user_id" placeholder="Optional">
+            <button class="btn btn-success w-100" type="submit">Mark resolved</button>
+          </form>
+
+          <form method="post" class="border rounded p-3 bg-danger-subtle">
+            <input type="hidden" name="action" value="mark_unsolvable">
+            <label class="form-label">Unsolvable reason</label>
+            <select class="form-select mb-2" name="unsolvable_reason" required>
+              <option value="">Choose reason</option>
+              {% for reason in unsolvable_reasons %}
+                <option value="{{ reason }}" {% if issue.unsolvable_reason == reason %}selected{% endif %}>{{ unsolvable_reason_labels[reason] }}</option>
+              {% endfor %}
+            </select>
+            <label class="form-label">Actor user ID</label>
+            <input class="form-control mb-2" type="number" name="actor_user_id" placeholder="Optional">
+            <button class="btn btn-danger w-100" type="submit">Mark unsolvable</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-xl-5">
+      <div class="card h-100">
+        <div class="card-header">Product block</div>
+        <div class="card-body">
+          <div class="small text-muted">Product title</div>
+          <div class="mb-2">{{ product_block.product_title }}</div>
+          <div class="row g-3">
+            <div class="col-md-6"><div class="small text-muted">ASIN</div><div>{{ product_block.asin or '—' }}</div></div>
+            <div class="col-md-6"><div class="small text-muted">Brand</div><div>{{ product_block.brand or '—' }}</div></div>
+            <div class="col-md-6"><div class="small text-muted">Image availability</div><div>{{ yes_no_badge(product_block.image_available) }}</div></div>
+            <div class="col-md-6"><div class="small text-muted">Current stored docs on file</div><div>CPC {{ product_block.doc_counts.get('cpc', 0) }}, US {{ product_block.doc_counts.get('us_test_report', 0) }}, EU {{ product_block.doc_counts.get('eu_test_report', 0) }}, DoC {{ product_block.doc_counts.get('doc', 0) }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Total stock</div><div>{{ product_block.total_stock }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Total inbound</div><div>{{ product_block.total_inbound }}</div></div>
+            <div class="col-md-4"><div class="small text-muted">Recent sales summary</div><div>{{ recent_sales_summary }}</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-7">
+      <div class="card h-100">
+        <div class="card-header">Marketplace block</div>
+        <div class="card-body table-responsive">
+          <table class="table table-sm align-middle">
+            <thead>
+              <tr>
+                <th>Marketplace</th>
+                <th>Active</th>
+                <th>Stock</th>
+                <th>Inbound</th>
+                <th>Sold 30d</th>
+                <th>Sold 90d</th>
+                <th>Last sale</th>
+                <th>Relevant</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in issue.marketplaces|sort(attribute='marketplace_id') %}
+                <tr>
+                  <td>{{ row.marketplace_id }}</td>
+                  <td>{{ yes_no_badge(row.listing_active) }}</td>
+                  <td>{{ row.current_stock }}</td>
+                  <td>{{ row.inbound_stock }}</td>
+                  <td>{{ row.recent_sales_30d }}</td>
+                  <td>{{ row.recent_sales_90d }}</td>
+                  <td>{{ row.last_sale_date or '—' }}</td>
+                  <td>{{ yes_no_badge(row.relevant) }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="8" class="text-muted">No marketplace rows yet. Use “Refresh product / marketplace data”.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+
+          <hr>
+
+          <form method="post" class="row g-2">
+            <input type="hidden" name="action" value="upsert_marketplace">
+            <div class="col-md-2"><input class="form-control" type="text" name="marketplace_id" placeholder="Marketplace"></div>
+            <div class="col-md-1"><select class="form-select" name="listing_active"><option value="1">Yes</option><option value="0">No</option></select></div>
+            <div class="col-md-1"><input class="form-control" type="number" name="current_stock" placeholder="Stock"></div>
+            <div class="col-md-1"><input class="form-control" type="number" name="inbound_stock" placeholder="Inbound"></div>
+            <div class="col-md-2"><input class="form-control" type="number" step="0.01" name="recent_sales_30d" placeholder="Sold 30d"></div>
+            <div class="col-md-2"><input class="form-control" type="number" step="0.01" name="recent_sales_90d" placeholder="Sold 90d"></div>
+            <div class="col-md-2"><input class="form-control" type="date" name="last_sale_date"></div>
+            <div class="col-md-1"><button class="btn btn-outline-secondary w-100" type="submit">Save</button></div>
+            <div class="col-md-2"><select class="form-select" name="relevant"><option value="1">Relevant</option><option value="0">Not relevant</option></select></div>
+            <div class="col-md-10"><input class="form-control" type="text" name="notes" placeholder="Notes"></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-xl-5">
+      <div class="card h-100">
+        <div class="card-header">Documents block</div>
+        <div class="card-body">
+          {% set doc = issue.documents %}
+          <form method="post">
+            <input type="hidden" name="action" value="update_documents">
+            <div class="table-responsive">
+              <table class="table table-sm">
+                <thead><tr><th>Document</th><th>Required</th><th>Available</th></tr></thead>
+                <tbody>
+                  <tr><td>CPC</td><td><input type="checkbox" name="cpc_required" value="1" {% if doc and doc.cpc_required %}checked{% endif %}></td><td><input type="checkbox" name="cpc_available" value="1" {% if doc and doc.cpc_available %}checked{% endif %}></td></tr>
+                  <tr><td>US test report</td><td><input type="checkbox" name="us_test_report_required" value="1" {% if doc and doc.us_test_report_required %}checked{% endif %}></td><td><input type="checkbox" name="us_test_report_available" value="1" {% if doc and doc.us_test_report_available %}checked{% endif %}></td></tr>
+                  <tr><td>EU test report</td><td><input type="checkbox" name="eu_test_report_required" value="1" {% if doc and doc.eu_test_report_required %}checked{% endif %}></td><td><input type="checkbox" name="eu_test_report_available" value="1" {% if doc and doc.eu_test_report_available %}checked{% endif %}></td></tr>
+                  <tr><td>DoC</td><td><input type="checkbox" name="doc_required" value="1" {% if doc and doc.doc_required %}checked{% endif %}></td><td><input type="checkbox" name="doc_available" value="1" {% if doc and doc.doc_available %}checked{% endif %}></td></tr>
+                  <tr><td>Images</td><td><input type="checkbox" name="images_required" value="1" {% if doc and doc.images_required %}checked{% endif %}></td><td><input type="checkbox" name="images_available" value="1" {% if doc and doc.images_available %}checked{% endif %}></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <label class="form-label">Missing notes</label>
+            <textarea class="form-control mb-2" rows="3" name="missing_notes">{{ doc.missing_notes if doc else '' }}</textarea>
+            <button class="btn btn-outline-primary" type="submit">Save document status</button>
+          </form>
+
+          <hr>
+          <div class="small text-muted mb-2">Links to existing product documents in your database</div>
+          <ul class="list-group">
+            {% for link in product_document_links %}
+              <li class="list-group-item d-flex justify-content-between align-items-start">
+                <div>
+                  <div><strong>{{ link.label }}</strong></div>
+                  <div class="small text-muted">{{ link.file_name or 'No filename' }}{% if link.file_id %} · ID {{ link.file_id }}{% endif %}</div>
+                </div>
+                <div>
+                  {% if link.url %}
+                    <a href="{{ link.url }}" target="_blank" class="btn btn-sm btn-outline-secondary">Open</a>
+                  {% else %}
+                    <span class="badge text-bg-light">No route yet</span>
+                  {% endif %}
+                </div>
+              </li>
+            {% else %}
+              <li class="list-group-item text-muted">No product documents found.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-7">
+      <div class="card h-100">
+        <div class="card-header">Comments / timeline</div>
+        <div class="card-body">
+          <form method="post" class="border rounded p-3 mb-3">
+            <input type="hidden" name="action" value="add_comment">
+            <div class="row g-2">
+              <div class="col-md-3">
+                <label class="form-label">Type</label>
+                <select class="form-select" name="comment_type">
+                  {% for item in comment_types %}
+                    <option value="{{ item }}">{{ item }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">User ID</label>
+                <input class="form-control" type="number" name="user_id" placeholder="Optional">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Comment</label>
+                <textarea class="form-control" rows="2" name="comment_text" required></textarea>
+              </div>
+              <div class="col-12">
+                <button class="btn btn-primary" type="submit">Add comment</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="timeline">
+            {% for entry in timeline %}
+              <div class="border rounded p-3 mb-2">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <div>
+                    <span class="badge {{ comment_type_badges.get(entry.entry_type, 'text-bg-light') if entry.source == 'comment' else 'text-bg-light' }}">{{ entry.title }}</span>
+                    <div class="small text-muted mt-1">{{ entry.actor }}</div>
+                  </div>
+                  <div class="small text-muted">{{ entry.created_at.strftime('%Y-%m-%d %H:%M') if entry.created_at else '' }}</div>
+                </div>
+                {% if entry.body %}
+                  <div class="mt-2" style="white-space: pre-wrap;">{{ entry.body }}</div>
+                {% else %}
+                  <div class="mt-2 small">
+                    {% if entry.old_value or entry.new_value %}
+                      <strong>Old:</strong> {{ entry.old_value or '—' }}<br>
+                      <strong>New:</strong> {{ entry.new_value or '—' }}
+                    {% else %}
+                      No payload
+                    {% endif %}
+                  </div>
+                {% endif %}
+              </div>
+            {% else %}
+              <div class="text-muted">No timeline items yet.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

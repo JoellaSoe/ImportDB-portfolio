@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Deleted Products{% endblock %}
+{% block viewport %}
+  <meta name="viewport" content="width=1200">
+{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <h1 class="mb-4">Deleted Products</h1>
+
+  {% if deleted_records %}
+    <!-- Dynamic searchbar -->
+    <div class="row mb-3">
+      <div class="col-md-8">
+        <input
+          id="deletedSearch"
+          type="text"
+          class="form-control"
+          placeholder="Type to filter by Product ID, ASIN, Title, Deleted By, or Date/Time..."
+          autocomplete="off">
+      </div>
+      <div class="col-md-4 d-flex gap-2 mt-2 mt-md-0">
+        <button id="clearSearch" class="btn btn-outline-secondary flex-shrink-0">Clear</button>
+        <div id="matchCount" class="align-self-center text-muted small"></div>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-striped table-hover history-table" id="deletedTable">
+        <thead class="table-dark">
+          <tr>
+            <th scope="col">Deletion Date & Time</th>
+            <th scope="col">Deleted By</th>
+            <th scope="col">Product ID</th>
+            <th scope="col">ASIN</th>
+            <th scope="col">Product Title</th>
+            <th scope="col">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for record in deleted_records %}
+            <tr>
+              <td>{{ record.changed_at.strftime('%Y-%m-%d %H:%M:%S') if record.changed_at else 'N/A' }}</td>
+              <td>{{ record.changed_by or 'Unknown' }}</td>
+              <td>{{ record.product_id }}</td>
+              <td>{{ record.asin or "" }}</td>
+              <td style="max-width: 200pt;">{{ record.product_title or "" }}</td>
+              <td>
+                <button type="button" class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#deletedDetailsModal"
+                        data-details-url="{{ url_for('deleted_product_details', audit_id=record.audit_id) }}">
+                  View Details
+                </button>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="alert alert-info" role="alert">No deleted products found.</div>
+  {% endif %}
+  <div class="modal fade" id="deletedDetailsModal" tabindex="-1" aria-labelledby="deletedDetailsTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="deletedDetailsTitle">Deleted Product Details</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="deletedDetailsBody"></div>
+        <div class="modal-footer">
+          <form action="{{ url_for('restore_product') }}" method="POST">
+            <input type="hidden" name="audit_id" id="deletedDetailsAuditId">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-success" id="deletedDetailsRestore" disabled>Restore Product</button>
+          </form>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .flash.success { background-color:#d4edda;color:#155724;padding:10px;margin-bottom:10px;border:1px solid #c3e6cb;border-radius:4px; }
+  .flash.error { background-color:#f8d7da;color:#721c24;padding:10px;margin-bottom:10px;border:1px solid #f5c6cb;border-radius:4px; }
+  .flash.warning { background-color:#fff3cd;color:#856404;padding:10px;margin-bottom:10px;border:1px solid #ffeeba;border-radius:4px; }
+  .flashes { margin-top: 20px; }
+  .history-table th, .history-table td { vertical-align: middle; }
+  .details-toggle { cursor: pointer; color: #0d6efd; text-decoration: underline; }
+  .details-content { display: none; }
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const modal = document.getElementById('deletedDetailsModal');
+    const body = document.getElementById('deletedDetailsBody');
+    const restore = document.getElementById('deletedDetailsRestore');
+    const auditId = document.getElementById('deletedDetailsAuditId');
+    let detailsRequest;
+    modal.addEventListener('show.bs.modal', async event => {
+      detailsRequest?.abort();
+      const controller = new AbortController();
+      detailsRequest = controller;
+      body.textContent = 'Loading product details…';
+      restore.disabled = true;
+      auditId.value = '';
+      try {
+        const response = await fetch(event.relatedTarget.dataset.detailsUrl, { signal: controller.signal });
+        if (!response.ok) throw new Error('Could not load product details. Close this window and try again.');
+        const record = await response.json();
+        if (controller.signal.aborted) return;
+        body.replaceChildren();
+        const list = document.createElement('ul');
+        for (const [key, value] of Object.entries(record.old_data || {})) {
+          const item = document.createElement('li');
+          const label = document.createElement('strong');
+          label.textContent = `${key}: `;
+          item.append(label, document.createTextNode(value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)));
+          list.append(item);
+        }
+        body.append(list);
+        for (const [label, value] of [['Deletion Action', record.action], ['Deleted By', record.changed_by || 'Unknown'], ['Deletion Time', record.changed_at || 'N/A']]) {
+          const line = document.createElement('p');
+          line.textContent = `${label}: ${value}`;
+          body.append(line);
+        }
+        auditId.value = record.audit_id;
+        restore.disabled = false;
+      } catch (error) {
+        if (error.name !== 'AbortError') body.textContent = error.message;
+      }
+    });
+    modal.addEventListener('hidden.bs.modal', () => detailsRequest?.abort());
+
+    const input = document.getElementById('deletedSearch');
+    const clearBtn = document.getElementById('clearSearch');
+    const table = document.getElementById('deletedTable');
+    const tbody = table ? table.querySelector('tbody') : null;
+    const matchCount = document.getElementById('matchCount');
+
+    if (!input || !tbody) return;
+
+    function normalize(s) {
+      return (s || '').toString().toLowerCase().trim();
+    }
+
+    function rowText(row) {
+      // Concatenate the visible cells we want to search through (0..4)
+      const cells = row.querySelectorAll('td');
+      let buf = '';
+      for (let i = 0; i < Math.min(cells.length, 5); i++) {
+        buf += ' ' + (cells[i].textContent || '');
+      }
+      return normalize(buf);
+    }
+
+    function filterRows() {
+      const q = normalize(input.value);
+      let shown = 0;
+
+      Array.from(tbody.rows).forEach((row) => {
+        if (!q) {
+          row.style.display = '';
+          shown++;
+          return;
+        }
+        const hay = rowText(row);
+        const match = hay.indexOf(q) !== -1;
+        row.style.display = match ? '' : 'none';
+        if (match) shown++;
+      });
+
+      if (matchCount) {
+        const total = tbody.rows.length;
+        matchCount.textContent = q ? `${shown} / ${total} shown` : '';
+      }
+    }
+
+    // Simple debounce for smoother typing
+    let t;
+    input.addEventListener('input', () => {
+      clearTimeout(t);
+      t = setTimeout(filterRows, 120);
+    });
+
+    clearBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      input.value = '';
+      filterRows();
+      input.focus();
+    });
+
+    // Initial
+    filterRows();
+  })();
+</script>
+{% endblock %}

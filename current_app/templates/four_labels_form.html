@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block head %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>4-Labels</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/results-styles.css') }}">
+  <style>
+    body { font-family: sans-serif; margin: 20px; text-align: center; }
+    form { margin-bottom: 16px; display:inline-block; text-align:left; }
+    fieldset { border: 1px solid #ddd; padding: 10px 12px; margin-bottom: 12px; }
+    legend { font-weight: 700; padding: 0 6px; }
+    label { display: inline-block; margin: 0 10px 8px; }
+    .block { display:block; }
+    input { padding: 6px; font-size: 14pt; width: 180px; }
+    .short { width: 80px; text-transform: uppercase; text-align: center; }
+    .num { width: 110px; text-align: right; }
+    button { padding: 6px 12px; font-size: 14pt; margin-right: 8px; }
+
+    .row { display:flex; gap: 16px; flex-wrap: wrap; align-items:flex-end; }
+    .hidden { display:none; }
+
+    /* Preview page */
+    #preview-container { width: 210mm; height: 297mm; margin: 0 auto; background: #f5f5f5; box-shadow: 0 0 10px rgba(0,0,0,.2); overflow: hidden; }
+    #preview { width: 100%; height: 100%; background: #fff; display: grid; grid-template: 1fr 1fr / 1fr 1fr; }
+
+    /* Cell layout */
+    .cell { padding: 10mm; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; }
+    .cell-inner { display:flex; flex-direction:column; gap: 6pt; }
+
+    /* Standard label text */
+    .item-title {
+      font-size: 16pt;
+      font-weight: 800;
+      line-height: 1.1;
+      display: -webkit-box;
+      display: box;              /* fallback for future spec alignment */
+      -webkit-box-orient: vertical;
+      box-orient: vertical;      /* standardized */
+      -webkit-line-clamp: 3;
+      line-clamp: 3;             /* standardized */
+      overflow: hidden;
+    }
+    .item-info  { font-size: 16pt; }
+
+    /* USA extras */
+    .usa-block { margin-bottom: 6pt; }
+    .usa-badge { font-size: 24pt; font-weight: 900; letter-spacing: 2pt; margin-bottom: 2pt; }
+    .usa-row { display:flex; align-items:flex-start; gap: 10pt; }
+    .usa-letter { font-size: 60pt; font-weight: 900; line-height: .9; }
+    .usa-details { display:flex; flex-direction:column; gap: 2pt; }
+    .usa-line { font-size: 14pt; }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #preview-container, #preview-container * { visibility: visible !important; }
+      #preview-container { position: absolute; inset: 0; margin: 0; box-shadow: none; }
+      form, nav, .controls { display: none !important; }
+    }
+    @page { size: A4 portrait; margin: 0; }
+  </style>
+</head>
+{% endblock %}
+{% block content %}
+<body>
+  <h1>4-Labels</h1>
+  <a href="{{ url_for('frontpage_form') }}" class="btn btn-secondary mb-3">Voorblad</a>
+
+  <form id="pdfForm" method="post" action="/four_labels/pdf" target="_blank" onsubmit="return true">
+    <fieldset>
+      <legend>Product Info (on all labels)</legend>
+      <div class="row">
+        <label>ASIN<br><input id="asin" name="asin" required></label>
+        <label>FNSKU<br><input id="fnsku" name="fnsku"></label>
+        <label>MSKU<br><input id="msku" name="msku"></label>
+        <label>Amount per Carton<br><input id="amount" name="amount" class="num" inputmode="numeric"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>USA Extras</legend>
+      <label class="block"><input type="checkbox" id="usaToggle" name="usa"> Add USA extras</label>
+      <div id="usaFields" class="row hidden">
+        <label>Pallet Letter<br><input id="palletLetter" name="pallet_letter" class="short" maxlength="2" placeholder="A"></label>
+        <label>Boxes<br><input id="boxes" name="boxes" class="num" inputmode="numeric" placeholder="e.g. 24"></label>
+        <label>Pallets (optional)<br><input id="pallets" name="pallets" class="num" inputmode="numeric" placeholder="e.g. 6"></label>
+        <label>Container No.<br><input id="containerNo" name="container_number" placeholder="e.g. TGHU1234567"></label>
+      </div>
+    </fieldset>
+
+    <div class="controls" style="margin:10px 0 18px;">
+      <button type="button" id="printBtn">Print</button>
+    </div>
+  </form>
+
+  <div id="preview-container">
+    <div id="preview"></div>
+  </div>
+  {% endblock %}
+  {% block extra_scripts %}
+  <script>
+    // Elements
+    const asin = document.getElementById('asin');
+    const fnsku = document.getElementById('fnsku');
+    const msku = document.getElementById('msku');
+    const amount = document.getElementById('amount');
+
+    const usaToggle = document.getElementById('usaToggle');
+    const usaFields = document.getElementById('usaFields');
+    const palletLetter = document.getElementById('palletLetter');
+    const boxes = document.getElementById('boxes');
+    const pallets = document.getElementById('pallets');
+    const containerNo = document.getElementById('containerNo');
+
+    const preview = document.getElementById('preview');
+    const printBtn = document.getElementById('printBtn');
+
+    // State
+    let fetchedTitle = '';
+    let fetchedBarcode = '';
+
+    // Helpers
+    function escapeHtml(str) {
+      return (str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    function renderPreview() {
+      const title = fetchedTitle || asin.value.trim();
+      const amt = (amount.value || '').toString().trim();
+      const displayAmt = amt ? `${amt} X${fnsku.value.trim() ? ' + BC' : ''}` : '';
+
+      const showUSA = usaToggle.checked;
+      const letter = (palletLetter.value || '').toUpperCase().trim();
+      const boxesVal = (boxes.value || '').toString().trim();
+      const palletsVal = (pallets.value || '').toString().trim();
+      const containerVal = (containerNo.value || '').toString().trim();
+      const barcodeVal = (fetchedBarcode || '').toString().trim();
+
+      // Build combined line for Boxes | Pallets
+      const pairs = [];
+      if (boxesVal)   pairs.push(`Boxes: ${escapeHtml(boxesVal)}`);
+      if (palletsVal) pairs.push(`Pallets: ${escapeHtml(palletsVal)}`);
+      const pairLine = pairs.join('  |  ');
+
+      preview.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.innerHTML = `
+          <div class="cell-inner">
+            ${showUSA ? `
+              <div class="usa-block">
+                <div class="usa-badge">USA</div>
+                <div class="usa-row">
+                  <div class="usa-letter">${escapeHtml(letter || '-')}</div>
+                  <div class="usa-details">
+                    ${pairLine ? `<div class="usa-line">${pairLine}</div>` : ''}
+                    ${containerVal ? `<div class="usa-line">Container: ${escapeHtml(containerVal)}</div>` : ''}
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+
+
+            <div class="item-title">${escapeHtml(title)}</div>
+            ${displayAmt ? `<div class="item-info">${escapeHtml(displayAmt)}</div>` : ''}
+            <div class="item-info">ASIN: ${escapeHtml(asin.value.trim())}</div>
+            ${fnsku.value.trim() ? `<div class="item-info">FNSKU: ${escapeHtml(fnsku.value.trim())}</div>` : ''}
+            ${msku.value.trim()  ? `<div class="item-info">SKU: ${escapeHtml(msku.value.trim())}</div>` : ''}
+            ${barcodeVal ? `<div class="item-info">Barcode: ${escapeHtml(barcodeVal)}</div>` : ''}
+          </div>
+        `;
+        preview.appendChild(cell);
+      }
+    }
+
+    async function fetchInfo() {
+      const asinVal = asin.value.trim();
+      if (!asinVal) { fetchedTitle = ''; fetchedBarcode = ''; renderPreview(); return; }
+      try {
+        const res = await fetch(`/api/product/${encodeURIComponent(asinVal)}`);
+        if (res.ok) {
+          const d = await res.json();
+          amount.value = (d && d.amount != null) ? d.amount : (amount.value || '');
+          fetchedTitle = (d && d.title) ? d.title : '';
+          fetchedBarcode = (d && d.barcode) ? String(d.barcode) : '';
+        } else {
+          fetchedTitle = '';
+          fetchedBarcode = '';
+        }
+      } catch {
+        fetchedTitle = '';
+        fetchedBarcode = '';
+      } finally {
+        renderPreview();
+      }
+    }
+
+    // Events
+    [asin, fnsku, msku, amount].forEach(el =>
+      el.addEventListener('input', el === asin ? fetchInfo : renderPreview)
+    );
+    [usaToggle, palletLetter, boxes, pallets, containerNo].forEach(el =>
+      el.addEventListener('input', () => {
+        usaFields.classList.toggle('hidden', !usaToggle.checked);
+        renderPreview();
+      })
+    );
+    printBtn.addEventListener('click', () => window.print());
+
+    // Initial
+    usaFields.classList.toggle('hidden', !usaToggle.checked);
+    renderPreview();
+  </script>
+
+  {% endblock %}
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>4-Labels PDF</title>
+  <style>
+    @page { size: A4 portrait; margin: 0; }
+    body { margin: 0; font-family: sans-serif; }
+
+    .page {
+      width: 210mm;
+      height: 297mm;
+      display: grid;
+      grid-template: 1fr 1fr / 1fr 1fr;
+      background: #fff;
+    }
+
+    .cell { padding: 10mm; display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box; }
+    .cell-inner { display:flex; flex-direction:column; gap: 6pt; }
+
+    .item-title {
+      font-size: 16pt;
+      font-weight: 800;
+      line-height: 1.1;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      overflow: hidden;
+    }
+    .item-info { font-size: 16pt; }
+
+    .usa-block { margin-bottom: 6pt; }
+    .usa-badge { font-size: 24pt; font-weight: 900; letter-spacing: 2pt; margin-bottom: 2pt; }
+    .usa-row { display:flex; align-items:flex-start; gap: 10pt; }
+    .usa-letter { font-size: 60pt; font-weight: 900; line-height: .9; }
+    .usa-details { display:flex; flex-direction:column; gap: 2pt; }
+    .usa-line { font-size: 14pt; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    {% for lab in labels %}
+      <div class="cell">
+        <div class="cell-inner">
+          {% if lab.type == 'usa' %}
+            <div class="usa-block">
+              <div class="usa-badge">USA</div>
+              <div class="usa-row">
+                <div class="usa-letter">{{ lab.pallet_letter or '-' }}</div>
+                <div class="usa-details">
+                  {% set pairs = [] %}
+                  {% if lab.boxes %}{% set _ = pairs.append('Boxes: ' ~ lab.boxes) %}{% endif %}
+                  {% if lab.pallets %}{% set _ = pairs.append('Pallets: ' ~ lab.pallets) %}{% endif %}
+                  {% if pairs %}<div class="usa-line">{{ pairs|join('  |  ') }}</div>{% endif %}
+                  {% if lab.container_number %}<div class="usa-line">Container: {{ lab.container_number }}</div>{% endif %}
+                </div>
+              </div>
+            </div>
+          {% endif %}
+
+          <div class="item-title">{{ lab.title }}</div>
+          {% if lab.amount %}<div class="item-info">{{ lab.amount }}</div>{% endif %}
+          <div class="item-info">ASIN: {{ lab.asin }}</div>
+          {% if lab.fnsku %}<div class="item-info">FNSKU: {{ lab.fnsku }}</div>{% endif %}
+          {% if lab.msku %}<div class="item-info">SKU: {{ lab.msku }}</div>{% endif %}
+          {% if lab.barcode_value %}<div class="item-info">Barcode: {{ lab.barcode_value }}</div>{% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</body>
+</html>

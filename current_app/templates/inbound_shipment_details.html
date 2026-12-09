@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Inbound Shipment Details{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+  <h1>Inbound Shipment: {{ shipment['shipmentId'] }}</h1>
+
+  <ul>
+    <li><strong>FBA Confirmation ID:</strong> {{ shipment.get('shipmentConfirmationId', 'N/A') }}</li>
+    <li><strong>Status:</strong> {{ shipment.get('status', 'N/A') }}</li>
+    <li><strong>Name:</strong> {{ shipment.get('name', 'N/A') }}</li>
+  </ul>
+
+  <h2>Boxes</h2>
+  {% if boxes and boxes.boxes %}
+    <div class="table-responsive">
+      <table class="table table-bordered table-striped align-middle">
+        <thead class="table-dark">
+          <tr>
+            <th>Box ID</th>
+            <th>Dimensions</th>
+            <th>Weight</th>
+            <th>Items</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for box in boxes['boxes'] %}
+            <tr>
+              <td>{{ box['boxId'] }}</td>
+              <td>{{ box['dimensions']['length'] }} × {{ box['dimensions']['width'] }} × {{ box['dimensions']['height'] }} ({{ box['dimensions']['unitOfMeasurement'] }})</td>
+              <td>{{ box['weight']['value'] }} {{ box['weight']['unit'] }}</td>
+              <td>
+                {% if box['items'] %}
+                  <ul class="mb-0">
+                    {% for i in box['items'] %}
+                      <li>{{ i['msku'] }} (Qty: {{ i['quantity'] }})</li>
+                    {% endfor %}
+                  </ul>
+                {% else %}
+                  <span class="text-muted">No items in this box</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="alert alert-info">No box data found for this shipment.</div>
+  {% endif %}
+
+  <a href="/list_recent_shipments" class="btn btn-secondary mt-3">Back to Shipments List</a>
+</div>
+{% endblock %}

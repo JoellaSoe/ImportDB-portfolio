@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Home · ImportToys{% endblock %}
+{% block body_class %}home-page{% endblock %}
+{% block extra_styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+{% endblock %}
+{% block content %}
+<main class="home-workspace">
+  <div class="home-heading">
+    <div>
+      <div class="home-eyebrow">IMPORTTOYS · PRODUCTBEHEER</div>
+      <h1>Producten</h1>
+      <p>Zoek producten, bekijk de voorraad en werk aantallen bij.</p>
+    </div>
+    <nav class="home-shortcuts" aria-label="Snel naar">
+      <a href="{{ url_for('search') }}">Voorraad <span aria-hidden="true">↗</span></a>
+      <a href="{{ url_for('container_import_ui') }}">Containers <span aria-hidden="true">↗</span></a>
+      <a href="{{ url_for('list_shipments_with_boxes') }}">FBA <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+
+  <section class="home-search-panel" aria-label="Producten zoeken en filteren">
+    <form method="GET" id="search-form" class="home-search-form">
+      <div class="home-search-primary">
+        <label for="query">Zoek een product</label>
+        <div class="home-query-control">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          <input type="search" name="query" id="query" value="{{ request.args.get('query','') }}"
+                 placeholder="ASIN, producttitel, modelnummer of barcode" autocomplete="off">
+          <button type="submit" class="home-search-button">Zoeken</button>
+        </div>
+      </div>
+      <div class="home-search-options">
+        <div class="home-sort-group">
+          <label for="sort_by">Sorteren op</label>
+          <select name="sort_by" id="sort_by">
+            <option value="">Standaardvolgorde</option>
+            {% for value, label in [('ProductInfo.ProductTitle','Producttitel'),('Inventory.Importtoys','Importtoys'),('Inventory.Amazon','Amazon'),('Inventory.GlobalUSA','GlobalUSA'),('Inventory.Zapfilment','Zapfilment'),('Inventory.outbound','Onderweg'),('Inventory.printed_usa','Geprint USA')] %}
+            <option value="{{ value }}" {% if request.args.get('sort_by') == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="home-sort-group home-sort-order">
+          <label for="sort_order">Volgorde</label>
+          <select name="sort_order" id="sort_order">
+            <option value="ASC" {% if request.args.get('sort_order','ASC') == 'ASC' %}selected{% endif %}>Oplopend</option>
+            <option value="DESC" {% if request.args.get('sort_order') == 'DESC' %}selected{% endif %}>Aflopend</option>
+          </select>
+        </div>
+        <fieldset class="home-column-options">
+          <legend>Extra voorraadkolommen</legend>
+          <div class="home-column-chips">
+          {% for name, label in [('show_amazon','Amazon'),('show_globalusa','GlobalUSA'),('show_zapfilment','Zapfilment'),('show_outbound','Onderweg'),('show_printed_usa','Geprint USA')] %}
+            <label class="home-column-chip"><input type="checkbox" name="{{ name }}" value="1" {% if request.args.get(name) %}checked{% endif %}><span>{{ label }}</span></label>
+          {% endfor %}
+          </div>
+        </fieldset>
+      </div>
+    </form>
+  </section>
+
+  <section class="home-results-panel" aria-label="Productoverzicht">
+    <div class="home-results-toolbar">
+      <div><h2>Productoverzicht</h2><p id="home-selection-count" aria-live="polite">Selecteer producten voor een bulkactie.</p></div>
+      <button id="home-delete-selected" class="home-delete-button" type="button" onclick="submitDeleteSelected()" disabled>Selectie verwijderen</button>
+    </div>
+    <form id="delete-selected-form" method="POST" action="{{ url_for('delete_products') }}" style="display: none;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+    <div id="results-container" aria-live="polite" aria-busy="false">
+      {% include 'search_results_partial.html' %}
+    </div>
+  </section>
+</main>
+{% endblock %}
+{% block extra_scripts %}
+  <script>
+    function updateHomeSelection() {
+      const count = document.querySelectorAll("input[name='selected_products_checkbox']:checked").length;
+      document.getElementById('home-delete-selected').disabled = count === 0;
+      document.getElementById('home-selection-count').textContent = count
+        ? `${count} product${count === 1 ? '' : 'en'} geselecteerd`
+        : 'Selecteer producten voor een bulkactie.';
+    }
+    document.getElementById('results-container').addEventListener('change', updateHomeSelection);
+    // --- Delete Selected Functionality ---
+    function submitDeleteSelected() {
+      const form = document.getElementById("delete-selected-form");
+      // Remove any previous hidden inputs
+      form.querySelectorAll("input[name='selected_products']").forEach(input => input.remove());
+      // Gather currently checked checkboxes
+      const checkboxes = document.querySelectorAll("input[name='selected_products_checkbox']");
+      let hasSelection = false;
+      checkboxes.forEach(chk => {
+        if (chk.checked) {
+          hasSelection = true;
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = "selected_products";
+          input.value = chk.value;
+          form.appendChild(input);
+        }
+      });
+      if (!hasSelection) {
+        alert("Selecteer eerst producten om te verwijderen.");
+        return;
+      }
+      form.submit();
+    }
+
+    function adjustValue(mainFieldId, adjustField) {
+      const mainField = document.getElementById(mainFieldId);
+      const originalValue = parseInt(mainField.getAttribute('data-original')) || 0;
+      const adjustmentValue = parseInt(adjustField.value) || 0;
+
+      mainField.value = Math.floor(originalValue + adjustmentValue);
+    }
+
+
+    // --- Dynamic Search via AJAX ---
+    let searchTimer;
+    const searchForm = document.getElementById("search-form");
+
+    function doAjaxSearch() {
+      const formData = new FormData(searchForm);
+      const params = new URLSearchParams(formData);
+      const url = "{{ url_for('search_ajax') }}" + "?" + params.toString();
+      fetch(url)
+        .then(response => response.text())
+        .then(html => {
+          document.getElementById("results-container").innerHTML = html;
+          updateHomeSelection();
+          // (Optional: reinitialize any event listeners on the new content)
+        })
+        .catch(error => console.error("Error during AJAX search:", error));
+    }
+
+    // Listen for changes on the query input (debounced) and other form elements
+    document.getElementById("query").addEventListener("input", function() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(doAjaxSearch, 500);
+    });
+    document.getElementById("sort_by").addEventListener("change", doAjaxSearch);
+    document.getElementById("sort_order").addEventListener("change", doAjaxSearch);
+    searchForm.querySelectorAll("input[type='checkbox']").forEach(chk => {
+      chk.addEventListener("change", doAjaxSearch);
+    });
+
+    // --- AJAX Pagination Function ---
+    function gotoPage(pageNumber) {
+      const formData = new FormData(searchForm);
+      formData.set("page", pageNumber);
+      const params = new URLSearchParams(formData);
+      const url = "{{ url_for('search_ajax') }}" + "?" + params.toString();
+      fetch(url)
+        .then(response => response.text())
+        .then(html => {
+          document.getElementById("results-container").innerHTML = html;
+          updateHomeSelection();
+        })
+        .catch(error => console.error("Error during pagination:", error));
+    }
+  </script>
+{% endblock %}

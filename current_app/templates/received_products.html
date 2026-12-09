@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Received Products{% endblock %}
+  {% block viewport %}
+  <meta name="viewport" content="width=1200">
+  {% endblock %}
+{% block extra_styles %}
+<style>
+    td.text-center svg {
+        display: inline-block;
+        vertical-align: middle;
+    }
+    td.text-center button {
+        line-height: 0;
+    }
+</style>
+
+
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1 class="mb-4">All Received Products</h1>
+
+    <!-- Optionally display a message if no data is present -->
+    {% if not received_data %}
+        <div class="alert alert-warning">
+            No received products found.
+        </div>
+    {% else %}
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped table-hover align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>idProductInfo</th>
+                    <th>ASIN</th>
+                    <th>ProductTitle</th>
+                    <th>Quantity Received</th>
+                    <th>Shipment Date</th>
+                    <th>Barcode</th>
+                    <th>Gewicht Doos</th>
+                    <th>X In Doos</th>
+                    <th>X In USA Doos</th>
+                    <th>Doos</th>
+                    <th>Checkmark</th> <!-- New Column Header -->
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in received_data %}
+                    <tr>
+                        <td>
+                            {% if row.idProductInfo %}
+                                <a href="{{ url_for('product_detail', idProductInfo=row.idProductInfo) }}">
+                                    {{ row.idProductInfo }}
+                                </a>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>{{ row.ASIN }}</td>
+                        <td>
+                            {{ row.ProductTitle }}
+                            {% if row.inventory_multiplier|int > 1 %}
+                                <span class="badge bg-info ms-2">Set of {{ row.inventory_multiplier }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ row.quantity_received }}</td>
+                        <td>{{ row.shipment_date }}</td>
+                        <td>{{ row.Barcode }}</td>
+                        <td>{{ row.WeightCarton }}</td>
+                        <td>{{ row.AmountCarton }}</td>
+                        <td>{{ row.usa_carton }}</td>
+                        <td>{{ row.Carton }}</td>
+                        <td class="text-center">
+                            <form action="{{ url_for('toggle_checkmark', received_product_id=row.received_product_id) }}"
+                                method="POST" style="display:inline;">
+                                {{ form.csrf_token }}
+
+                                <button type="submit" class="btn p-0 border-0 bg-transparent">
+                                    {% if row.checkmark %}
+                                        <!-- CHECKED -->
+                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="#198754">
+                                        <rect x="2" y="2" width="20" height="20" rx="5" stroke="#198754" stroke-width="2"/>
+                                        <path d="M7 12l4 4 6-8" stroke="white" stroke-width="2" fill="none"/>
+                                        </svg>
+                                    {% else %}
+                                        <!-- UNCHECKED -->
+                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                        <rect x="2" y="2" width="20" height="20" rx="5" stroke="#6c757d" stroke-width="2"/>
+                                        </svg>
+                                    {% endif %}
+                                </button>
+
+                            </form>
+                        </td>
+
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

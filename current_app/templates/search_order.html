@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Search Purchases by Order Number{% endblock %}
+
+{% block content %}
+
+    <h1>Search Purchases by Purchase Order Number</h1>
+
+    <div>
+        <form method="POST" action="{{ url_for('search_order') }}">
+            {{ form.hidden_tag() }}
+            <p>
+                {{ form.order_number.label }}<br>
+                {{ form.order_number(size=40) }}
+            </p>
+            <p>{{ form.submit() }}</p>
+        </form>
+    </div>
+
+    {% if purchases %}
+        <h2>Search Results for "{{ query }}"</h2>
+        <table border="1">
+            <thead>
+                <tr>
+                    <th>Purchase ID</th>
+                    <th>Order Number</th>
+                    <th>Supplier Name</th>
+                    <th>Total Amount (€)</th>
+                    <th>Date of Purchase</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for purchase in purchases %}
+                    <tr>
+                        <td>{{ purchase.purchase_id }}</td>
+                        <td>{{ purchase.purchase_order_number }}</td>
+                        <td>{{ purchase.supplier_name }}</td>
+                        <td>{{ purchase.total_amount }}</td>
+                        <td>{{ purchase.date_of_purchase }}</td>
+                        <td>
+                            {% if purchase.completed %}
+                                <span style="color: green; font-weight: bold;">Completed</span>
+                            {% else %}
+                                <span style="color: orange; font-weight: bold;">Pending</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('edit_purchase', purchase_id=purchase.purchase_id) }}">Edit</a> |
+                            <form method="POST" action="{{ url_for('complete_purchase', purchase_id=purchase.purchase_id) }}" style="display:inline;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                {% if not purchase.completed %}
+                                    <button type="submit" onclick="return confirm('Are you sure you want to mark this purchase as completed?');">Complete</button>
+                                {% else %}
+                                    <span>--</span>
+                                {% endif %}
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% elif query %}
+        <p>No purchases found with the Order Number "{{ query }}".</p>
+    {% endif %}
+
+    <a href="{{ url_for('purchase_management') }}">Back to Purchase Management</a>
+{% endblock %}

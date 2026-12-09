@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Manage Stellingen for {{ product['ProductTitle'] }}{% endblock %}
+
+{% block extra_styles %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+  <h2>Manage Stellingen for Product: {{ product['ProductTitle'] }}</h2>
+  <a href="{{ url_for('search') }}" class="btn btn-secondary mb-3">New Search</a>
+
+  {% include "partials/product_locations.html" %}
+  <p class="text-muted small">The form below edits locations assigned directly to this product.</p>
+  <form method="POST">
+    {{ form.hidden_tag() }}
+
+    <!-- Location Select -->
+    <div class="mb-3">
+      <label for="location-select" class="form-label">Location</label>
+      {{ form.location(class="form-select", id="location-select") }}
+    </div>
+
+    <!-- Add Stellingen Select -->
+    <div class="mb-3">
+      <label for="add-stellingen-select" class="form-label">Add Product to these Stellingen</label>
+      {{ form.add_stellingen(class="form-select", id="add-stellingen-select", multiple=True) }}
+    </div>
+
+    <!-- Stickered Picker -->
+    <div class="mb-3">
+      <label class="form-label">Stickered</label>
+      <div>
+        {% for subfield in form.stickered %}
+          <div class="form-check form-check-inline">
+            {{ subfield(class="form-check-input") }}
+            {{ subfield.label(class="form-check-label") }}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Pallet size -->
+    <div class="mb-3">
+      <label class="form-label">Pallet size for added stellingen</label>
+      <div class="d-flex gap-3">
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="size_mode" id="size_leave" value="leave" checked>
+          <label class="form-check-label" for="size_leave">Leave unchanged</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="size_mode" id="size_large" value="large">
+          <label class="form-check-label" for="size_large">Large (IsLarge=1)</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="size_mode" id="size_euro" value="euro">
+          <label class="form-check-label" for="size_euro">Euro (IsLarge=0)</label>
+        </div>
+      </div>
+    </div>
+
+    <button type="submit" name="submit_add" value="1" class="btn btn-primary">{{ form.submit_add.label }}</button>
+
+    <hr>
+
+    <!-- Remove Stellingen Select -->
+    <div class="mb-3">
+      <label for="remove-stellingen-select" class="form-label">Remove Product from these Stellingen</label>
+      {{ form.remove_stellingen(class="form-select", multiple=true, id="remove-stellingen-select") }}
+    </div>
+
+    <button type="submit" name="submit_remove" value="1" class="btn btn-danger">{{ form.submit_remove.label }}</button>
+  </form>
+
+  <a href="{{ url_for('product_voorraad', product_ids=product['idProductInfo']) }}" class="btn btn-secondary mt-3">
+    Back to Product Page
+  </a>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+$(function() {
+  // Close Select2 when clicking outside
+  $(document).on('mouseup', function(e) {
+    if ($('.select2-container--open').length &&
+        !$(e.target).closest('.select2-container, .select2-selection').length) {
+      $('select').select2('close');
+    }
+  });
+
+  $('#location-select').select2({ placeholder: '-- All Locations --', allowClear: true });
+
+  // Add stellingen for selected location
+  $('#add-stellingen-select').select2({
+    placeholder: 'Select Stellingen to Add',
+    ajax: {
+      url: "{{ url_for('get_empty_stellingen_by_location') }}",
+      dataType: 'json',
+      delay: 250,
+      data: params => ({
+        location: ($('#location-select').val() && $('#location-select').val() !== '0')
+                  ? $('#location-select').val() : '',
+        q: params.term || ''
+      }),
+      processResults: data => ({ results: data.results }),
+      cache: true
+    },
+    allowClear: true,
+    closeOnSelect: false
+  }).on('select2:select', function() {
+    $(this).select2('open');
+  });
+
+  // Remove stellingen already containing this product
+  $('#remove-stellingen-select').select2({
+    placeholder: 'Select Stellingen to Remove',
+    ajax: {
+      url: "{{ url_for('fetch_stellingen', product_id=product['idProductInfo']) }}",
+      dataType: 'json',
+      delay: 250,
+      data: params => ({ q: params.term || '' }),
+      processResults: data => ({ results: data.results }),
+      cache: true
+    },
+    allowClear: true,
+    closeOnSelect: false
+  }).on('select2:select', function() {
+    $(this).select2('open');
+  });
+
+  // Reset selects when location changes
+  $('#location-select').on('change', function() {
+    $('#add-stellingen-select').val(null).trigger('change');
+    $('#remove-stellingen-select').val(null).trigger('change');
+  });
+});
+</script>
+{% endblock %}

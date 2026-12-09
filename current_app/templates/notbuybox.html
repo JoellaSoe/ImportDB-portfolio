@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Offers Not in Buy Box{% endblock %}
+{% block viewport %}
+    <meta name="viewport" content="width=1200">
+{% endblock %}
+{% block extra_styles %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css" rel="stylesheet" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/results-styles.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+<style>
+  .flash.success {
+    background-color: #d4edda;
+    color: #155724;
+    padding: 10px;
+    margin-bottom: 10px;
+    border: 1px solid #c3e6cb;
+    border-radius: 4px;
+  }
+  .flash.error {
+    background-color: #f8d7da;
+    color: #721c24;
+    padding: 10px;
+    margin-bottom: 10px;
+    border: 1px solid #f5c6cb;
+    border-radius: 4px;
+  }
+  .flash.warning {
+    background-color: #fff3cd;
+    color: #856404;
+    padding: 10px;
+    margin-bottom: 10px;
+    border: 1px solid #ffeeba;
+    border-radius: 4px;
+  }
+  .flashes {
+    margin-top: 20px;
+  }
+  .select2-container--default .select2-search--dropdown .select2-search__field {
+    display: block !important;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <div class="mb-4">
+    <form id="mp_form" class="d-inline">
+      <label for="mp_select" class="form-label me-2">Marketplace:</label>
+      <select id="mp_select" name="marketplace" class="form-select select2" style="width:250px;">
+        {% for mp in marketplaces %}
+          <option value="{{ mp.id }}" {% if mp.id == current_mp %}selected{% endif %}>
+            {{ mp.country }} ({{ mp.code }})
+          </option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Offers Not in Buy Box</h1>
+    <span class="badge bg-secondary">Total: {{ nonBuyBox|length }}</span>
+  </div>
+
+  <div class="card shadow-sm">
+    <div class="card-body p-0">
+      <table class="table table-hover table-striped mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Your Price</th>
+            <th>Buy Box</th>
+            <th>SKU</th>
+            <th>Title</th>
+            <th>Image</th>
+            <th>Seller SKU</th>
+            <th>ASIN</th>
+            <th>Importtoys</th>
+            <th>Last Updated</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in nonBuyBox %}
+            <tr>
+              <td>&euro;{{ "%.2f"|format(o.your_price) }}</td>
+              <td>No</td>
+              <td>{{ o.sku_id }}</td>
+              <td>{{ o.ProductTitle }}</td>
+              <td>
+                {% if o.Image %}
+                  <img src="{{ o.Image }}" alt="thumb" class="img-thumbnail" style="max-height:50px;">
+                {% else %}
+                  &mdash;
+                {% endif %}
+              </td>
+              <td>{{ o.seller_sku }}</td>
+              <td>{{ o.asin }}</td>
+              <td>{{ o.Importtoys }}</td>
+              <td>{{ o.last_updated or '&mdash;'|safe }}</td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="9" class="text-center py-4">
+                No in-stock SKUs currently flagged as outside the Buy Box.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
+<script>
+  $(function(){
+    $('#mp_select').select2().on('select2:select', function(){
+      const mp = $(this).val();
+      window.location.href = `{{ url_for('notbuybox', marketplace_id='') }}/${mp}`;
+    });
+  });
+</script>
+{% endblock %}

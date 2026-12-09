@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}Move Pallets{% endblock %}
+
+{% block extra_styles %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+  <h2>Move Pallets</h2>
+  <a href="{{ url_for('search') }}" class="btn btn-secondary mb-3">New Search</a>
+
+  <!-- Filter Form -->
+  <form method="GET" action="{{ url_for('move_pallets') }}" id="filter-form">
+    <div class="row mb-3">
+      <div class="col-md-4">
+        <label for="product-select" class="form-label">Filter by Product</label>
+        <select id="product-select" name="product_id" class="form-select">
+          {% if product_id and product_choice %}
+            <option value="{{ product_choice['idProductInfo'] }}" selected>
+              {{ product_choice['ASIN'] }} - {{ product_choice['ProductTitle'] }}
+            </option>
+          {% endif %}
+        </select>
+      </div>
+
+      <div class="col-md-4">
+        <label for="dest-location-select" class="form-label">Filter Destination Pallets by Location</label>
+        <select id="dest-location-select" name="dest_location" class="form-select">
+          <option value="">-- All Locations --</option>
+          {% for loc in dest_locations %}
+            <option value="{{ loc['Location'] }}"
+              {% if dest_location and dest_location == loc['Location'] %}selected{% endif %}>
+              {{ loc['Location'] }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </form>
+
+  <!-- Move Pallets Form -->
+  <form method="POST" id="move-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="product_id" value="{{ product_id }}">
+    <input type="hidden" name="dest_location" value="{{ dest_location }}">
+
+    <!-- Source Pallets Multi-Select -->
+    <div class="mb-3">
+      <label for="source-stellingen-select" class="form-label">Select Source Pallets to Move</label>
+      <select id="source-stellingen-select" name="source_stelling_ids" class="form-select" multiple="multiple">
+      </select>
+      <div class="form-text">Select one or more occupied stellingen to move from.</div>
+    </div>
+
+    <!-- Destination Pallet -->
+    <div class="mb-3">
+      <label for="destination-stelling-select" class="form-label">Select Destination Pallet</label>
+      <select id="destination-stelling-select" name="destination_stelling_id" class="form-select">
+        <option value="" disabled selected>Select Destination Pallet</option>
+      </select>
+      <div class="form-text">Pick exactly one empty stelling as the destination.</div>
+    </div>
+
+    <!-- Pallet Size -->
+    <div class="mb-3">
+      <label class="form-label">Pallet size for moved rows</label>
+      <div class="d-flex gap-3">
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="size_mode" id="size_leave" value="leave" checked>
+          <label class="form-check-label" for="size_leave">Leave unchanged</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="size_mode" id="size_large" value="large">
+          <label class="form-check-label" for="size_large">Mark as Large</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="size_mode" id="size_euro" value="euro">
+          <label class="form-check-label" for="size_euro">Mark as Euro (not large)</label>
+        </div>
+      </div>
+      <div class="form-text">If you choose Large/Euro, the moved stellinginhoud rows will be updated to IsLarge=1/0.</div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Move Pallets</button>
+  </form>
+
+  <a href="{{ url_for('search') }}" class="btn btn-secondary mt-3">Back to Search</a>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+$(function() {
+  function updateSubmitState() {
+    var srcCount = $('#source-stellingen-select').select2('data').length;
+    var dstCount = $('#destination-stelling-select').select2('data').length;
+    $('#move-form button[type="submit"]').prop('disabled', !(srcCount >= 1 && dstCount === 1));
+  }
+  $('#move-form button[type="submit"]').prop('disabled', true);
+
+  function loadSourcePalets(productId) {
+    $.ajax({
+      url: "{{ url_for('fetch_stellingen', product_id=0) }}".replace('0', productId||0),
+      dataType: 'json',
+      success: function(data) {
+        var $src = $('#source-stellingen-select').empty();
+        data.results.forEach(function(item) {
+          $src.append(new Option(item.text, item.id, false, false));
+        });
+        $src.trigger('change');
+      }
+    });
+  }
+
+  function loadDestPalets(location) {
+    $.ajax({
+      url: "{{ url_for('get_empty_stellingen_by_location') }}",
+      data: { location: location },
+      dataType: 'json',
+      success: function(data) {
+        var $dst = $('#destination-stelling-select').empty();
+        data.results.forEach(function(item) {
+          $dst.append(new Option(item.text, item.id, false, false));
+        });
+        $dst.trigger('change');
+      }
+    });
+  }
+
+  $('#product-select').select2({
+    placeholder: 'Select Product',
+    allowClear: true,
+    ajax: {
+      url: "{{ url_for('search_products') }}",
+      dataType: 'json',
+      delay: 250,
+      data: function(params) { return { q: params.term || '' }; },
+      processResults: function(data) { return { results: data.results }; },
+      cache: true
+    }
+  }).on('change', function() { loadSourcePalets($(this).val()); });
+
+  if ($('#product-select').val()) { loadSourcePalets($('#product-select').val()); }
+
+  $('#source-stellingen-select').select2({
+    placeholder: 'Select Source Pallets',
+    allowClear: true,
+    closeOnSelect: false,
+    ajax: {
+      url: function() {
+        return "{{ url_for('fetch_stellingen', product_id=0) }}".replace('0', $('#product-select').val()||0);
+      },
+      dataType: 'json',
+      delay: 250,
+      data: function(params) { return { q: params.term || '' }; },
+      processResults: function(data) { return { results: data.results }; },
+      cache: true
+    }
+  }).on('change', updateSubmitState);
+
+  $('#dest-location-select').on('change', function() { loadDestPalets($(this).val()); });
+  if ($('#dest-location-select').val()) { loadDestPalets($('#dest-location-select').val()); }
+
+  $('#destination-stelling-select').select2({
+    placeholder: 'Select Destination Pallet',
+    allowClear: true,
+    ajax: {
+      url: "{{ url_for('get_empty_stellingen_by_location') }}",
+      dataType: 'json',
+      delay: 250,
+      data: function(params) {
+        return { location: $('#dest-location-select').val() || '', q: params.term || '' };
+      },
+      processResults: function(data) { return { results: data.results }; },
+      cache: true
+    }
+  }).on('change', updateSubmitState);
+
+  $(document).on('mouseup', function(e) {
+    if ($('.select2-container--open').length &&
+        !$(e.target).closest('.select2-container, .select2-selection').length) {
+      $('select').select2('close');
+    }
+  });
+});
+</script>
+{% endblock %}

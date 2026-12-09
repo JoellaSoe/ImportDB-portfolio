@@ -1,0 +1,29 @@
+{% if location_groups %}
+<div class="card mb-3">
+  <div class="card-header fw-bold">Stellingen{% if show_location_count|default(false) %} ({{ location_groups.singles|length }}){% endif %}</div>
+  <div class="card-body py-2">
+    {% set groups = [('Sets (×' ~ location_groups.multiplier ~ ')', location_groups.own), ('Singles', location_groups.singles)] if location_groups.multiplier > 1 else [('Singles — shared locations' if location_groups.has_variants else '', location_groups.own)] %}
+    {% if singles_only|default(false) %}{% set groups = [('Singles', location_groups.singles)] %}{% endif %}
+    {% for label, shelves in groups %}
+    <div class="mb-2">
+      {% if label %}<strong>{{ label }}:</strong>{% endif %}
+      {% for shelf in shelves %}
+        <span class="d-inline-block me-2">
+          {{ shelf.Location }}:
+          <a href="{{ url_for('stelling_products', stelling_ids=[shelf.StellingId]) }}">{{ shelf.StellingNaam }}</a>
+          <small>{{ {0: '×', 1: '✔', 2: 'US'}.get(shelf.Stickered|int, '×') }}</small>
+          <a class="small" href="{{ url_for('manage_stellingen_for_product', product_id=shelf.idProductInfo) }}">Manage</a>
+        </span>
+      {% else %}
+        <span class="text-muted">Not assigned</span>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    {% if location_groups.multiplier > 1 %}
+    <small class="text-muted">Sets have their own locations. Singles show where the underlying pieces are stored.</small>
+    {% elif location_groups.has_variants %}
+    <small class="text-muted">Single-product variants sharing the same inventory show these locations live.</small>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

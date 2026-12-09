@@ -1,0 +1,556 @@
+{% extends "base.html" %}
+
+{% block title %}Shipments (Collapsed by Default){% endblock %}
+{% block extra_styles %}
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 20px;
+      background-color: #f9f9f9;
+    }
+    h1 {
+      margin-bottom: 15px;
+      color: #333;
+    }
+    /* Container for the filter */
+    .filter-container {
+      margin-bottom: 20px;
+      padding: 10px;
+      background: #eee;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    details {
+      margin-bottom: 20px;
+      padding: 10px;
+      background: #0D1188;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    /* Greyed-out styling for printed shipments */
+    details.printed-details {
+      color: #1b1818;
+      background-color: #acacac;
+    }
+    summary {
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: #fff;
+      cursor: pointer;
+      outline: none;
+    }
+    .copy-shipment-id {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      margin-left: 8px;
+      border: 1px solid rgba(255,255,255,0.7);
+      border-radius: 4px;
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      vertical-align: middle;
+      cursor: pointer;
+    }
+    .copy-shipment-id:hover,
+    .copy-shipment-id:focus {
+      background: rgba(255,255,255,0.22);
+      outline: none;
+    }
+    .copy-shipment-id.copied {
+      background: rgba(40,167,69,0.9);
+      border-color: rgba(40,167,69,1);
+    }
+    .copy-shipment-id svg {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .shipment-content {
+      margin-top: 10px;
+      padding: 10px;
+      background: #fafafa;
+      border: 1px dashed #ccc;
+      border-radius: 4px;
+    }
+    .meta {
+      margin: 5px 0;
+    }
+    .box {
+      margin: 10px 0;
+      padding: 8px;
+      border: 1px solid #ddd;
+      background: #fff;
+      border-radius: 4px;
+    }
+    .box h4 {
+      margin-top: 0;
+    }
+    .product-image {
+      max-width: 100px;
+      margin-top: 5px;
+    }
+    .actions {
+      margin: 10px 0;
+    }
+    .actions button {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 4px;
+      font-size: 1rem;
+    }
+    .active-button {
+      background-color: #007bff;
+      color: #fff;
+      cursor: pointer;
+    }
+    .disabled-button {
+      background-color: #ccc;
+      color: #666;
+      cursor: not-allowed;
+    }
+    /* Ensure any disabled button is clearly styled */
+    button:disabled {
+      background-color: #ccc;
+      color: #666;
+      cursor: not-allowed;
+    }
+    .override {
+      margin-top: 5px;
+      font-size: 0.9rem;
+    }
+    .qty-popup {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 9000;
+    }
+
+    .qty-popup-inner {
+      background: white;
+      padding: 15px;
+      border-radius: 8px;
+      width: 60%;
+      max-height: 80vh;
+      overflow-y: auto;
+      box-shadow: 0 0 20px rgba(0,0,0,0.4);
+    }
+
+    .qty-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+  </style>
+{% endblock %}
+
+{% block content %}
+  <h1>Manage Shipments FBA</h1>
+
+  <!-- Filter Container: Hide printed shipments -->
+  <div class="filter-container">
+    <input type="checkbox" id="filter-printed" checked onchange="filterPrintedShipments()">
+    <label for="filter-printed">Hide printed shipments</label>
+  </div>
+
+  <div class="filter-container">
+    <label for="carrierFilter" style="font-weight:bold;">Carrier filter:</label>
+    <select id="carrierFilter" name="carrier" onchange="dynamicSearch()">
+      <option value="" {% if not carrier_filter %}selected{% endif %}>All carriers</option>
+      <option value="dpd" {% if carrier_filter == 'dpd' %}selected{% endif %}>DPD (UK)</option>
+      <option value="ups" {% if carrier_filter == 'ups' %}selected{% endif %}>UPS (EU / non-UK)</option>
+    </select>
+  </div>
+
+  <!-- Add this above the shipments container -->
+  <div class="filter-container">
+    <label for="shipmentConfirmationId" style="font-weight:bold;">Search by Shipment Confirmation ID:</label>
+    <input type="text" id="shipmentConfirmationId" name="shipmentConfirmationId"
+       placeholder="Enter Shipment Confirmation ID"
+       onkeyup="dynamicSearch()" />
+
+  </div>
+
+  <div class="pagination">
+    {% if page > 1 %}
+      <a href="{{ url_for('list_shipments_with_boxes', page=page-1, carrier=carrier_filter) }}">Previous</a>
+    {% endif %}
+    <span>
+      Page {{ page }} of {{ (total_count // per_page) + (1 if total_count % per_page > 0 else 0) }}
+    </span>
+    {% if page * per_page < total_count %}
+      <a href="{{ url_for('list_shipments_with_boxes', page=page+1, carrier=carrier_filter) }}">Next</a>
+    {% endif %}
+  </div>
+
+
+  <!-- Container where the shipments list will be dynamically loaded -->
+  <div id="shipmentsContainer">
+    {% include 'partials/shipments_list.html' %}
+  </div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // — 1) Filter‐printed init
+  const filterCheckbox = document.getElementById('filter-printed');
+  const stored = localStorage.getItem('hidePrinted');
+  filterCheckbox.checked = stored === null ? true : JSON.parse(stored);
+  filterCheckbox.addEventListener('change', () => {
+    localStorage.setItem('hidePrinted', JSON.stringify(filterCheckbox.checked));
+    filterPrintedShipments();
+  });
+  filterPrintedShipments();
+
+  // — 2) Search init
+  const term = document.getElementById('shipmentConfirmationId').value.trim();
+  if (term) dynamicSearch();
+
+  // — 3) Expand listeners
+  attachShipmentExpandListeners();
+
+  // — 4) Delegate all clicks inside shipmentsContainer
+  const container = document.getElementById('shipmentsContainer');
+  container.addEventListener('click', e => {
+    const copyBtn = e.target.closest('.copy-shipment-id');
+    if (copyBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      copyShipmentConfirmationId(copyBtn);
+      return;
+    }
+
+    const thBtn = e.target.closest('.btn-tracking-history');
+    if (thBtn) {
+      e.preventDefault();
+      toggleTrackingHistory(thBtn.dataset.shipmentId);
+      return;
+    }
+    // Cancel FBA?
+    const btn = e.target.closest('.cancel-button');
+    if (btn) {
+      e.preventDefault();
+      console.log('[DEBUG] Cancel button clicked, planId=', btn.dataset.planId);
+      handleCancel(btn);
+      return;
+    }
+    const trackingCheckedBtn = e.target.closest('.tracking-checked-button');
+    if (trackingCheckedBtn) {
+      e.preventDefault();
+      markTrackingChecked(trackingCheckedBtn);
+      return;
+    }
+    // Override toggle?
+    const cb = e.target.closest('input[id^="override-"]');
+    if (cb) {
+      const shipmentId = cb.id.split('-')[1];
+      console.log('[DEBUG] Override toggled for shipment', shipmentId);
+      toggleOverride(shipmentId);
+    }
+  });
+});
+
+async function copyShipmentConfirmationId(button) {
+  const shipmentConfirmationId = button.dataset.shipmentConfirmationId || '';
+  if (!shipmentConfirmationId) return;
+
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(shipmentConfirmationId);
+    } else {
+      const textarea = document.createElement('textarea');
+      try {
+        textarea.value = shipmentConfirmationId;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.top = '-1000px';
+        textarea.style.left = '-1000px';
+        document.body.appendChild(textarea);
+        textarea.select();
+
+        if (!document.execCommand('copy')) {
+          throw new Error('Legacy clipboard copy failed');
+        }
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    button.classList.add('copied');
+    window.setTimeout(() => {
+      button.classList.remove('copied');
+    }, 1200);
+  } catch (err) {
+    console.error('Could not copy shipment confirmation ID:', err);
+  }
+}
+
+function handlePrintProductLabels(shipmentId) {
+    const showPopup = document.getElementById("show-qty-popup-" + shipmentId).checked;
+
+    if (showPopup) {
+        // Show popup instead of immediately printing
+        document.getElementById("qty-popup-" + shipmentId).style.display = "flex";
+        return;
+    }
+
+    // Normal behavior: print immediately
+    window.open('/print_product_labels/' + shipmentId, '_blank');
+}
+
+
+function confirmQtyAndPrint(shipmentId) {
+    const popup = document.getElementById("qty-popup-" + shipmentId);
+    const form = document.getElementById("qty-form-" + shipmentId);
+    const formData = new FormData(form);
+
+    fetch('/set_label_quantities/' + shipmentId, {
+        method: 'POST',
+        body: formData,
+        credentials: 'same-origin'
+    })
+    .then(response => response.json())   // ensure server finished
+    .then(() => {
+        popup.style.display = "none";
+
+        // NOW the session is updated — safe to open print
+        window.open('/print_product_labels/' + shipmentId, '_blank');
+    });
+}
+
+
+// Hide/show printed shipments
+function filterPrintedShipments() {
+  const hide = document.getElementById('filter-printed').checked;
+  document.querySelectorAll('#shipmentsContainer details.printed-details')
+          .forEach(d => d.style.display = hide ? 'none' : '');
+}
+
+// AJAX search by confirmation ID
+function dynamicSearch() {
+  const searchInput = document.getElementById('shipmentConfirmationId').value.trim();
+  const carrierFilter = document.getElementById('carrierFilter').value;
+  let url = '{{ url_for("ajax_search_shipments") }}';
+  const params = new URLSearchParams();
+  if (searchInput) params.set('shipmentConfirmationId', searchInput);
+  if (carrierFilter) params.set('carrier', carrierFilter);
+  const query = params.toString();
+  if (query) url += '?' + query;
+  console.log('[DEBUG] dynamicSearch fetching', url);
+  fetch(url)
+    .then(r => r.text())
+    .then(html => {
+      document.getElementById('shipmentsContainer').innerHTML = html;
+      filterPrintedShipments();
+      attachShipmentExpandListeners();
+    })
+    .catch(err => console.error('[DEBUG] Error fetching shipments:', err));
+}
+
+// Lazy‐load <details> children
+function attachShipmentExpandListeners() {
+  document.querySelectorAll('.shipment-summary').forEach(detail => {
+    if (detail._listenerBound) return;
+    detail._listenerBound = true;
+    detail.addEventListener('toggle', function () {
+      if (!this.open || this.classList.contains('loaded')) return;
+      const shipmentId = this.dataset.shipmentId;
+      const container = document.getElementById(`details-${shipmentId}`);
+      console.log('[DEBUG] loading details for', shipmentId);
+      fetch(`/shipment_details_html/${shipmentId}`)
+        .then(r => r.text())
+        .then(html => {
+          container.innerHTML = html;
+          if (this.dataset.printed === "1") this.classList.add('printed-details');
+          this.classList.add('loaded');
+        })
+        .catch(() => {
+          container.innerHTML = '<p>Error fetching shipment details.</p>';
+        });
+    });
+  });
+}
+
+// Enable/disable “Print Product Labels” override
+function toggleOverride(shipmentId) {
+  const overrideCheckbox = document.getElementById('override-' + shipmentId);
+  const printButton     = document.getElementById('print-product-labels-' + shipmentId);
+  if (!overrideCheckbox || !printButton) return;
+  if (overrideCheckbox.checked) {
+    printButton.disabled = false;
+    printButton.classList.replace('disabled-button','active-button');
+  } else {
+    printButton.disabled = true;
+    printButton.classList.replace('active-button','disabled-button');
+  }
+}
+
+// AJAX‐POST cancellation + UI update
+function handleCancel(btn) {
+  if (!window.confirm('Are you sure you want to cancel this shipment?')) {
+      return; // user clicked "Cancel" in the dialog
+    }
+
+  const planId = btn.dataset.planId;
+  const form   = document.getElementById(`cancel-form-${planId}`);
+  if (!form) {
+    console.error('[DEBUG] No form#cancel-form-' + planId);
+    return;
+  }
+
+  console.log('[DEBUG] form.action =', form.action);
+  const csrf = form.querySelector('[name="csrf_token"]').value;
+  if (!csrf) console.warn('[DEBUG] no CSRF token found in form');
+
+  // Optimistic UI
+  btn.disabled = true;
+  btn.classList.replace('active-button','disabled-button');
+  btn.textContent = 'Cancelling…';
+
+  fetch(form.action, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ csrf_token: csrf }),
+    credentials: 'same-origin'
+  })
+  .then(response => {
+    console.log('[DEBUG] fetch response status=', response.status);
+    return response.json().catch(() => {
+      throw new Error('Invalid JSON from server');
+    });
+  })
+  .then(data => {
+    console.log('[DEBUG] JSON response', data);
+    if (data.operationId) {
+      btn.textContent = 'Cancelled';
+      // Update the Status text
+      const meta = form.closest('.shipment-content').querySelector('.meta');
+      meta.innerHTML = meta.innerHTML.replace(
+        /<strong>Status:<\/strong>\s*[^<]+/,
+        '<strong>Status:</strong> Cancelled'
+      );
+    } else {
+      throw new Error(data.error || data.message || 'No operationId');
+    }
+  })
+  .catch(err => {
+    console.error('[DEBUG] cancel failed:', err);
+    btn.disabled = false;
+    btn.classList.replace('disabled-button','active-button');
+    btn.textContent = 'Cancel FBA';
+    alert('Could not cancel shipment: ' + err.message);
+  });
+}
+
+function markTrackingChecked(btn) {
+  const shipmentId = btn.dataset.shipmentId;
+  const form = document.getElementById(`tracking-checked-form-${shipmentId}`);
+  if (!form) {
+    console.error('[DEBUG] No form#tracking-checked-form-' + shipmentId);
+    return;
+  }
+
+  const csrf = form.querySelector('[name="csrf_token"]').value;
+  btn.disabled = true;
+  btn.classList.replace('active-button','disabled-button');
+  btn.textContent = 'Marking...';
+
+  fetch(form.action, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ csrf_token: csrf }),
+    credentials: 'same-origin'
+  })
+  .then(response => response.json().catch(() => {
+    throw new Error('Invalid JSON from server');
+  }))
+  .then(data => {
+    if (!data.success) {
+      throw new Error(data.error || 'Tracking check could not be saved');
+    }
+
+    btn.textContent = 'Tracking checked';
+    const meta = document.createElement('small');
+    meta.className = 'tracking-checked-meta';
+    meta.textContent = ` by ${data.checked_by || 'unknown'} at ${data.checked_at || ''}`;
+    form.insertAdjacentElement('afterend', meta);
+  })
+  .catch(err => {
+    console.error('[DEBUG] tracking check failed:', err);
+    btn.disabled = false;
+    btn.classList.replace('disabled-button','active-button');
+    btn.textContent = 'Mark tracking checked in Amazon';
+    alert('Could not mark tracking checked: ' + err.message);
+  });
+}
+
+async function toggleTrackingHistory(shipmentId) {
+  const wrap = document.getElementById('tracking-history-' + shipmentId);
+  if (!wrap) return;
+  const content = wrap.querySelector('.th-content');
+  if (wrap.style.display === 'none' || !wrap.style.display) {
+    if (!content.dataset.loaded) {
+      await loadTrackingHistory(shipmentId, content);
+      content.dataset.loaded = '1';
+    }
+    wrap.style.display = '';
+  } else {
+    wrap.style.display = 'none';
+  }
+}
+
+async function loadTrackingHistory(shipmentId, container) {
+  container.innerHTML = 'Loading…';
+  const res = await fetch(`/api/shipment_tracking_history/${shipmentId}`, { credentials: 'same-origin' });
+  if (!res.ok) { container.innerHTML = 'Failed to load.'; return; }
+  const data = await res.json();
+  container.innerHTML = renderTrackingHistory(data);
+}
+
+function renderTrackingHistory(data) {
+  if (!data.boxes || !data.boxes.length) return '<div>No tracking found for this shipment.</div>';
+  let html = ``;
+  for (const box of data.boxes) {
+    const cur = box.current;
+    html += `<div class="th-box">
+      <div><strong>Box:</strong> ${escapeHtml(box.boxId)}</div>
+      <div class="th-sub">
+        <strong>Current tracking:</strong> ${cur ? escapeHtml(cur.trackingId||'') : '<em>None</em>'}
+        ${cur && cur.mrn ? ` &nbsp; <strong>MRN:</strong> ${escapeHtml(cur.mrn)}` : ''}
+      </div>`;
+    if (box.history && box.history.length) {
+      html += `<table class="th-table"><thead><tr>
+        <th>Previous tracking</th><th>MRN</th><th>Done</th><th>Requested</th><th>Replaced at</th>
+      </tr></thead><tbody>`;
+      for (const h of box.history) {
+        html += `<tr>
+          <td>${escapeHtml(h.trackingId||'')}</td>
+          <td>${escapeHtml(h.mrn||'')}</td>
+          <td>${(h.done|0)?'Yes':'No'}</td>
+          <td>${(h.requested|0)?'Yes':'No'}</td>
+          <td>${escapeHtml(h.replaced_at||'')}</td>
+        </tr>`;
+      }
+      html += `</tbody></table>`;
+    } else {
+      html += `<div class="th-sub"><em>No previous tracking history.</em></div>`;
+    }
+    html += `</div>`;
+  }
+  return html;
+}
+function escapeHtml(s){return (s??'').toString().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');}
+
+
+
+</script>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}DPD Data{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+  <h1>DPD Request JSON</h1>
+  <pre>{{ dpd_request|tojson(indent=2) }}</pre>
+
+  <h1 class="mt-5">DPD Labels (base64 PDFs)</h1>
+  {% for label in dpd_labels %}
+    <div class="mb-4">
+      <p><strong>Reference:</strong> {{ label.customerReferenceNumber1 }}</p>
+      <p><strong>Tracking:</strong> {{ label.parcelLabelNumber }}</p>
+      <a class="btn btn-primary btn-sm" href="data:application/pdf;base64,{{ label.pdf_base64 }}" download="label_{{ loop.index }}.pdf">
+        Download PDF
+      </a>
+    </div>
+    {% if not loop.last %}<hr>{% endif %}
+  {% endfor %}
+</div>
+{% endblock %}

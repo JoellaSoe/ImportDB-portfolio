@@ -1,0 +1,596 @@
+{% extends "base.html" %}
+{% block title %}Export Multiple Tables to CSV{% endblock %}
+
+{% block extra_styles %}
+<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.0/css/bootstrap.min.css">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/results-styles.css') }}">
+<style>
+  .spinner-border {
+    width: 1rem;
+    height: 1rem;
+    border-width: .2em;
+  }
+  .table-columns {
+    margin-bottom: 20px;
+    padding: 10px;
+    border: 1px solid #ced4da;
+    border-radius: .25rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+  <h2>Export Multiple Tables to CSV</h2>
+
+  <!-- Preset Section -->
+  <div class="form-group">
+    <label for="presetDropdown">Load Preset:</label>
+    <select id="presetDropdown" class="form-control">
+      <option value="">Select a preset</option>
+    </select>
+
+    <button type="button" id="deletePresetButton" class="btn btn-danger mt-2" disabled>
+      Delete Selected Preset
+    </button>
+  </div>
+
+
+  <div class="form-group">
+    <label for="presetName">Preset Name:</label>
+    <input type="text" id="presetName" name="presetName" class="form-control" placeholder="Enter preset name">
+    <button type="button" id="savePresetButton" class="btn btn-secondary mt-2">Save Preset</button>
+  </div>
+
+  <form method="POST" action="{{ url_for('start_csv_export_multiple') }}" id="exportForm">
+    {{ form.hidden_tag() }}
+
+    <div class="form-group">
+      {{ form.tables.label }}
+      {% for value, label in form.tables.choices %}
+        <div class="form-check form-check-inline">
+          <input class="form-check-input table-checkbox" type="checkbox" name="tables" value="{{ value }}" id="table_{{ loop.index }}">
+          <label class="form-check-label" for="table_{{ loop.index }}">{{ label }}</label>
+        </div>
+      {% endfor %}
+      {% if form.tables.errors %}
+        <div class="text-danger">
+          {% for error in form.tables.errors %}
+            <span>{{ error }}</span>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="form-group" id="columns-section" style="display: none;">
+      <label>Select Columns:</label>
+      <div id="columns-checkboxes"></div>
+      <div id="columns-loading" style="display: none;">
+        <div class="spinner-border text-primary" role="status">
+          <span class="sr-only">Loading...</span>
+        </div>
+        Loading columns...
+      </div>
+      {% if form.columns.errors %}
+        <div class="text-danger">
+          {% for error in form.columns.errors %}
+            <span>{{ error }}</span>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+
+    {{ form.submit(class="btn btn-primary", id="export-button", disabled=True) }}
+  </form>
+
+  <div id="export-status-box" class="alert alert-info mt-4" style="display:none;">
+    <strong>Status:</strong> <span id="export-status-text">Waiting...</span>
+    <br>
+    <span id="export-row-count"></span>
+    <br>
+    <a href="#" id="download-export-button" class="btn btn-success mt-3" style="display:none;">
+      Download CSV
+    </a>
+  </div>
+  <hr class="mt-5">
+
+  <div class="mt-4">
+    <h4>Export History</h4>
+
+    {% if export_history %}
+      <div class="table-responsive">
+        <table class="table table-sm table-striped table-bordered">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Status</th>
+              <th>Rows</th>
+              <th>Size</th>
+              <th>File</th>
+              <th style="width: 190px;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for export in export_history %}
+              <tr>
+                <td>{{ export.updated_at or '-' }}</td>
+
+                <td>
+                  {% if export.status == 'finished' and export.download_ready %}
+                    <span class="badge badge-success">Finished</span>
+                  {% elif export.status == 'running' %}
+                    <span class="badge badge-info">Running</span>
+                  {% elif export.status == 'failed' %}
+                    <span class="badge badge-danger">Failed</span>
+                  {% else %}
+                    <span class="badge badge-secondary">{{ export.status or 'Unknown' }}</span>
+                  {% endif %}
+                </td>
+
+                <td>{{ export.rows_exported or 0 }}</td>
+
+                <td>
+                  {% if export.file_size_mb is not none %}
+                    {{ export.file_size_mb }} MB
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+
+                <td>
+                  {% if export.filename %}
+                    {{ export.filename }}
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+
+                <td>
+                  {% if export.download_ready %}
+                    <a
+                      href="{{ url_for('download_csv_export_multiple', job_id=export.job_id) }}"
+                      class="btn btn-success btn-sm"
+                    >
+                      Download
+                    </a>
+                  {% else %}
+                    <button class="btn btn-secondary btn-sm" disabled>
+                      Not ready
+                    </button>
+                  {% endif %}
+
+                  <button
+                    type="button"
+                    class="btn btn-danger btn-sm delete-export-button"
+                    data-job-id="{{ export.job_id }}"
+                  >
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted">No previous exports found.</p>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.0/js/bootstrap.bundle.min.js"></script>
+
+<script>
+$(document).ready(function () {
+
+  function getCsrfToken() {
+    // This exists because you have {{ form.hidden_tag() }} in the page
+    return $('input[name="csrf_token"]').val();
+  }
+
+  let currentColumnsRequest = null;
+
+  function uniq(arr) {
+    return [...new Set((arr || []).filter(Boolean))];
+  }
+
+  function loadColumnsForTables(selectedTables, onDone) {
+    selectedTables = uniq(selectedTables);
+
+    const previouslySelectedColumns = $('input[name="columns"]:checked').map(function () {
+      return $(this).val();
+    }).get();
+
+    if (!selectedTables.length) {
+      $('#columns-section').hide();
+      $('#columns-checkboxes').empty();
+      $('#export-button').prop('disabled', true);
+      return;
+    }
+
+    if (currentColumnsRequest && currentColumnsRequest.readyState !== 4) {
+      currentColumnsRequest.abort();
+    }
+
+    $('#columns-section').show();
+    $('#columns-checkboxes').empty();
+    $('#export-button').prop('disabled', true);
+    $('#columns-loading').show();
+
+    currentColumnsRequest = $.ajax({
+      url: "{{ url_for('get_columns_multiple') }}",
+      type: "GET",
+      data: { tables: selectedTables },
+      traditional: true,
+      success: function(response){
+        $('#columns-loading').hide();
+
+        if(!response.success){
+          $('#columns-checkboxes').html(`<p>${response.message}</p>`);
+          return;
+        }
+
+        const columnsData = response.columns;
+
+        $.each(columnsData, function(table, columns){
+          let tableSection = `
+            <div class="table-columns">
+              <h5>${table}</h5>
+              <div class="form-check">
+                <input class="form-check-input select-all-columns" type="checkbox" id="select_all_${table}" data-table="${table}">
+                <label class="form-check-label" for="select_all_${table}">Select All Columns</label>
+              </div>
+          `;
+
+          $.each(columns, function(index, column){
+            const fullColumnName = `${table}.${column}`;
+            const isChecked = previouslySelectedColumns.includes(fullColumnName) ? 'checked' : '';
+
+            tableSection += `
+              <div class="form-check">
+                <input class="form-check-input column-checkbox" type="checkbox" name="columns" value="${fullColumnName}" id="${table}_${column}" ${isChecked}>
+                <label class="form-check-label" for="${table}_${column}">${column}</label>
+              </div>
+            `;
+          });
+
+          tableSection += `</div>`;
+          $('#columns-checkboxes').append(tableSection);
+        });
+
+        updateSelectAllCheckboxes();
+        updateExportButtonState();
+
+        if (typeof onDone === "function") onDone();
+      },
+      error: function(xhr, status){
+        $('#columns-loading').hide();
+
+        if (status === 'abort') return;
+
+        $('#columns-checkboxes').html('<p>An error occurred while fetching columns.</p>');
+      }
+    });
+  }
+
+  function updateExportButtonState() {
+    $('#export-button').prop('disabled', $('input[name="columns"]:checked').length === 0);
+  }
+
+  function updateSelectAllCheckboxes() {
+    $('.select-all-columns').each(function () {
+      const table = $(this).data('table');
+      const tableColumns = $(`input[name="columns"][value^="${table}."]`);
+      const checkedTableColumns = $(`input[name="columns"][value^="${table}."]:checked`);
+
+      $(this).prop(
+        'checked',
+        tableColumns.length > 0 && tableColumns.length === checkedTableColumns.length
+      );
+    });
+  }
+
+  function applyPresetColumns(presetColumns) {
+    presetColumns = uniq(presetColumns);
+
+    // tick columns that exist in the DOM
+    presetColumns.forEach(function(col){
+      $(`input.column-checkbox[value="${col}"]`).prop('checked', true);
+    });
+
+    // ensure export button state updates
+    $('#export-button').prop('disabled', $('input[name="columns"]:checked').length === 0);
+  }
+
+  // Load saved presets on page load
+  $.ajax({
+    url: "{{ url_for('get_presets') }}",
+    type: "GET",
+    success: function (response) {
+      if (response.success) {
+        const presetDropdown = $('#presetDropdown');
+        presetDropdown.empty().append('<option value="">Select a preset</option>');
+        $.each(response.presets, function (index, preset) {
+          presetDropdown.append(
+            '<option value="' + preset.id + '" ' +
+              'data-tables=\'' + JSON.stringify(preset.tables) + '\' ' +
+              'data-columns=\'' + JSON.stringify(preset.columns) + '\'>' +
+              preset.preset_name +
+            '</option>'
+          );
+        });
+      }
+    }
+  });
+
+  // Preset selected: set tables, load columns ONCE, then apply columns
+  $('#presetDropdown').on('change', function () {
+    const presetId = $(this).val();
+    $('#deletePresetButton').prop('disabled', !presetId);
+
+    const selectedOption = $(this).find('option:selected');
+    const presetTables = uniq(selectedOption.data('tables'));
+    const presetColumns = uniq(selectedOption.data('columns'));
+
+    // Set table checkboxes WITHOUT triggering multiple change handlers
+    $('.table-checkbox').prop('checked', false);
+    presetTables.forEach(function(table){
+      $(`input.table-checkbox[value="${table}"]`).prop('checked', true);
+    });
+
+    // Load all columns for all tables once, then apply column selection
+    loadColumnsForTables(presetTables, function(){
+      applyPresetColumns(presetColumns);
+    });
+  });
+
+  // Table selection (manual): load columns once for whatever is checked
+  $(document).on('change', '.table-checkbox', function(){
+    const selectedTables = $('.table-checkbox:checked').map(function(){ return $(this).val(); }).get();
+    loadColumnsForTables(selectedTables);
+  });
+
+  // Select all columns per table
+  $(document).on('change', '.select-all-columns', function(){
+    const table = $(this).data('table');
+    const isChecked = $(this).is(':checked');
+
+    $(`input[name="columns"][value^="${table}."]`).prop('checked', isChecked);
+
+    updateExportButtonState();
+  });
+
+  // Enable export button only if at least one column is selected
+  $(document).on('change', 'input[name="columns"]', function(){
+    updateSelectAllCheckboxes();
+    updateExportButtonState();
+  });
+
+  $(document).on('click', '.delete-export-button', function () {
+    const jobId = $(this).data('job-id');
+
+    if (!jobId) return;
+
+    if (!confirm('Delete this export file? This cannot be undone.')) {
+      return;
+    }
+
+    $.ajax({
+      url: `/delete_csv_export_multiple/${jobId}`,
+      type: "POST",
+      headers: { "X-CSRFToken": getCsrfToken() },
+      success: function (response) {
+        alert(response.message || 'Export deleted.');
+
+        if (response.success) {
+          location.reload();
+        }
+      },
+      error: function (xhr) {
+        let message = 'An error occurred while deleting the export.';
+
+        if (xhr.responseJSON && xhr.responseJSON.message) {
+          message = xhr.responseJSON.message;
+        }
+
+        alert(message);
+      }
+    });
+  });
+
+  // Delete preset
+  $('#deletePresetButton').on('click', function () {
+    const presetId = $('#presetDropdown').val();
+    if (!presetId) return;
+
+    if (!confirm('Delete this preset? This cannot be undone.')) return;
+
+    $.ajax({
+      url: "{{ url_for('delete_preset') }}",
+      type: "POST",
+      data: { id: presetId },
+      headers: { "X-CSRFToken": getCsrfToken() },
+      success: function (response) {
+        alert(response.message || 'Preset deleted.');
+        location.reload(); // runs after pressing OK because alert is blocking
+      },
+      error: function () {
+        alert('An error occurred while deleting the preset.');
+      }
+    });
+  });
+
+  // Save preset (use SAME CSRF token source)
+  $('#savePresetButton').on('click', function(){
+    const presetName = $('#presetName').val().trim();
+    if (!presetName) return alert('Please enter a preset name.');
+
+    const selectedTables = $('.table-checkbox:checked').map(function(){ return $(this).val(); }).get();
+    const selectedColumns = $('input[name="columns"]:checked').map(function(){ return $(this).val(); }).get();
+
+    if (!selectedTables.length || !selectedColumns.length) {
+      return alert('Please select at least one table and one column.');
+    }
+
+    $.ajax({
+      url: "{{ url_for('save_preset') }}",
+      type: "POST",
+      headers: { "X-CSRFToken": getCsrfToken() },
+      contentType: "application/json",
+      data: JSON.stringify({
+        presetName: presetName,
+        tables: selectedTables,
+        columns: selectedColumns
+      }),
+      success: function(response){
+        alert(response.message || 'Preset saved.');
+        if(response.success) location.reload();
+      },
+      error: function(){
+        alert('An error occurred while saving the preset.');
+      }
+    });
+  });
+
+  let exportStatusTimer = null;
+
+  function pollExportStatus(jobId) {
+    if (exportStatusTimer) {
+      clearInterval(exportStatusTimer);
+    }
+
+    exportStatusTimer = setInterval(function () {
+      $.ajax({
+        url: `/csv_export_multiple_status/${jobId}`,
+        type: "GET",
+        success: function (response) {
+          if (!response.success) {
+            $('#export-status-text').text(response.message || 'Unknown error.');
+            return;
+          }
+
+          $('#export-status-text').text(response.message || response.status);
+
+          if (response.rows_exported !== undefined) {
+            $('#export-row-count').text(`Rows exported: ${response.rows_exported}`);
+          }
+
+          if (response.status === "finished" && response.download_ready) {
+            clearInterval(exportStatusTimer);
+
+            $('#export-button').prop('disabled', false).val('Start Export');
+
+            $('#download-export-button')
+              .attr('href', `/download_csv_export_multiple/${jobId}`)
+              .show();
+
+            $('#export-status-box')
+              .removeClass('alert-info alert-warning alert-danger')
+              .addClass('alert-success');
+
+            setTimeout(function () {
+              location.reload();
+            }, 1500);
+          }
+
+          if (response.status === "failed") {
+            clearInterval(exportStatusTimer);
+
+            $('#export-button').prop('disabled', false).val('Start Export');
+
+            $('#export-status-box')
+              .removeClass('alert-info alert-success')
+              .addClass('alert-danger');
+
+            $('#download-export-button').hide();
+          }
+        },
+        error: function () {
+          $('#export-status-text').text('Could not check export status.');
+        }
+      });
+    }, 2000);
+  }
+
+  $('#exportForm').on('submit', function (e) {
+    e.preventDefault();
+
+    let presetName = '';
+
+    const selectedPresetOption = $('#presetDropdown').find('option:selected');
+
+    if ($('#presetDropdown').val()) {
+      presetName = selectedPresetOption.text().trim();
+    }
+
+    const selectedTables = $('.table-checkbox:checked').map(function () {
+      return $(this).val();
+    }).get();
+
+    const selectedColumns = $('input[name="columns"]:checked').map(function () {
+      return $(this).val();
+    }).get();
+
+    if (!selectedTables.length || !selectedColumns.length) {
+      alert('Please select at least one table and one column.');
+      return;
+    }
+
+    $('#export-button').prop('disabled', true).val('Starting export...');
+    $('#download-export-button').hide();
+
+    $('#export-status-box')
+      .removeClass('alert-success alert-danger')
+      .addClass('alert-info')
+      .show();
+
+    $('#export-status-text').text('Starting export...');
+    $('#export-row-count').text('');
+
+    $.ajax({
+      url: "{{ url_for('start_csv_export_multiple') }}",
+      type: "POST",
+      headers: { "X-CSRFToken": getCsrfToken() },
+      data: {
+        tables: selectedTables,
+        columns: selectedColumns,
+        preset_name: presetName
+      },
+      traditional: true,
+      success: function (response) {
+        if (!response.success) {
+          $('#export-status-text').text(response.message || 'Could not start export.');
+          $('#export-button').prop('disabled', false).val('Start Export');
+          return;
+        }
+
+        $('#export-status-text').text('Export started...');
+        $('#export-button').text('Export running...');
+
+        pollExportStatus(response.job_id);
+      },
+      error: function (xhr) {
+        let message = 'An error occurred while starting the export.';
+
+        if (xhr.responseJSON && xhr.responseJSON.message) {
+          message = xhr.responseJSON.message;
+        }
+
+        $('#export-status-box')
+          .removeClass('alert-info alert-success')
+          .addClass('alert-danger');
+
+        $('#export-status-text').text(message);
+        $('#export-button').prop('disabled', false).val('Start Export');
+      }
+    });
+  });
+
+});
+</script>
+
+{% endblock %}

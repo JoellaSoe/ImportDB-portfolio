@@ -1,0 +1,765 @@
+{% extends "base.html" %}
+{% block title %}Issue #{{ issue.issue_id }}{% endblock %}
+
+{% block extra_styles %}
+<style>
+.issue-marketplace-table {
+  min-width: 1350px;
+}
+
+.issue-marketplace-table th,
+.issue-marketplace-table td {
+  padding: .45rem .5rem;
+  vertical-align: middle;
+}
+
+.issue-marketplace-table input[type="text"],
+.issue-marketplace-table input[type="date"],
+.issue-marketplace-table select {
+  min-width: 115px;
+}
+
+.issue-marketplace-table textarea {
+  min-width: 170px;
+  min-height: 65px;
+}
+
+.issue-marketplace-table .requirements-cell {
+  min-width: 135px;
+  width: 135px;
+}
+
+.issue-marketplace-table .next-action-cell {
+  min-width: 190px;
+  width: 190px;
+}
+
+.issue-marketplace-table .marketplace-cell {
+  min-width: 180px;
+  width: 180px;
+}
+
+.issue-marketplace-table .notes-cell {
+  min-width: 180px;
+  width: 180px;
+}
+
+.timeline-box {
+  max-height: 230px;
+  overflow-y: auto;
+}
+
+.issue-comment-text {
+  white-space: pre-wrap;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4 px-4">
+
+  <div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+      <h2 class="mb-1">Issue #{{ issue.issue_id }} — {{ issue.title }}</h2>
+      <div class="text-muted small">
+        {{ issue_type_labels.get(issue.issue_type, issue.issue_type) }} - {{ issue_status_labels.get(issue.status, issue.status) }} - ASIN: {{ issue.asin }}
+      </div>
+    </div>
+
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('issues_list') }}" class="btn btn-outline-secondary btn-sm">Terug</a>
+
+      {% if not issue.assigned_to %}
+      <form method="POST" action="{{ url_for('issue_claim', issue_id=issue.issue_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-success btn-sm">Issue oppakken</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-3">
+
+    <div class="col-lg-8">
+      {% if ai_diagnosis %}
+      <div class="card mb-3 border-info">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span class="fw-bold">AI-diagnose</span>
+          {% if ai_diagnosis.status == 'completed' %}
+            <span class="badge bg-success">Diagnose voltooid</span>
+          {% elif ai_diagnosis.status == 'running' %}
+            <span class="badge bg-info text-dark">Bezig met onderzoeken</span>
+          {% elif ai_diagnosis.status == 'pending' %}
+            <span class="badge bg-secondary">In wachtrij</span>
+          {% elif ai_diagnosis.status == 'skipped' %}
+            <span class="badge bg-warning text-dark">Overgeslagen: mens actief</span>
+          {% else %}
+            <span class="badge bg-danger">Diagnose mislukt</span>
+          {% endif %}
+        </div>
+        <div class="card-body">
+          {% if ai_diagnosis.status == 'completed' and ai_diagnosis.diagnosis_json %}
+            {% set diagnosis = ai_diagnosis.diagnosis_json %}
+            <p class="mb-2"><strong>Diagnose:</strong> {{ diagnosis.diagnosis_summary }}</p>
+            <div class="small text-muted mb-3">
+              Zekerheid: {{ diagnosis.confidence }}
+              {% if diagnosis.intents %} · Werksoort: {{ diagnosis.intents|join(', ') }}{% endif %}
+              {% if ai_diagnosis.completed_at %} · {{ ai_diagnosis.completed_at }}{% endif %}
+            </div>
+
+            {% if diagnosis.findings %}
+            <div class="fw-bold mb-1">Bevindingen</div>
+            <ul class="mb-3">
+              {% for finding in diagnosis.findings %}
+              <li class="mb-1">
+                <strong>{{ finding.category }}</strong>
+                {% if finding.marketplace_codes %}
+                  [{{ finding.marketplace_codes|join(', ') }}]
+                {% endif %}
+                — {{ finding.evidence }}
+                <span class="text-muted">Gevolg: {{ finding.impact }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+
+            {% if diagnosis.marketplace_results %}
+            <div class="fw-bold mb-1">Marketplacecontrole</div>
+            <div class="table-responsive mb-3">
+              <table class="table table-sm table-bordered align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>Marketplace</th>
+                    <th>Getroffen</th>
+                    <th>Seller Central</th>
+                    <th>Klantpagina</th>
+                    <th>Problemen / vereisten</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for marketplace in diagnosis.marketplace_results %}
+                  <tr>
+                    <td>
+                      <strong>{{ marketplace.marketplace_code }}</strong>
+                      <div class="small text-muted">{{ marketplace.marketplace_country }}</div>
+                    </td>
+                    <td>{{ marketplace.affected_by_issue }}</td>
+                    <td>{{ marketplace.seller_central_status }}</td>
+                    <td>{{ marketplace.customer_page_status }}</td>
+                    <td>
+                      {{ marketplace.problem_summary }}
+                      {% if marketplace.requirements %}
+                        <div class="small text-muted">
+                          {{ marketplace.requirements|join(', ') }}
+                        </div>
+                      {% endif %}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% endif %}
+
+            <p class="mb-2">
+              <strong>Voorgestelde volgende actie:</strong>
+              {{ diagnosis.recommended_next_action }}
+            </p>
+
+            {% if diagnosis.clarification_questions %}
+            <div class="alert alert-warning mb-0">
+              <div class="fw-bold">Nog te verduidelijken</div>
+              <ul class="mb-0">
+                {% for question in diagnosis.clarification_questions %}
+                <li>{{ question }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% endif %}
+          {% elif ai_diagnosis.status == 'failed' %}
+            <p class="mb-0 text-danger">
+              De diagnose is na {{ ai_diagnosis.attempt_count }} pogingen gestopt:
+              {{ ai_diagnosis.error_message }}
+            </p>
+          {% elif ai_diagnosis.status == 'skipped' %}
+            <p class="mb-0">
+              Deze automatische diagnose is niet opgeslagen omdat iemand het issue
+              inmiddels had opgepakt of aangepast.
+            </p>
+          {% else %}
+            <p class="mb-0 text-muted">
+              De automation onderzoekt Amazon en de interne productgegevens zonder
+              wijzigingen aan de listing te maken.
+            </p>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="card mb-3">
+        <div class="card-header fw-bold">Overzicht</div>
+        <div class="card-body">
+          {% if issue.assigned_to == current_user.id %}
+          <form id="issue-handover-form" method="POST" action="{{ url_for('issue_handover', issue_id=issue.issue_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          </form>
+          {% endif %}
+
+          <form method="POST" action="{{ url_for('issue_update', issue_id=issue.issue_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label">Issue type</label>
+                <select name="issue_type" class="form-select">
+                  {% for t in issue_types %}
+                  <option value="{{ t }}" {% if issue.issue_type == t %}selected{% endif %}>{{ issue_type_labels.get(t, t) }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label">Status</label>
+                <select name="status" class="form-select" id="issue_status_select">
+                  {% for s in issue_statuses %}
+                  <option value="{{ s }}" {% if issue.status == s %}selected{% endif %}>{{ issue_status_labels.get(s, s) }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label">Prioriteit</label>
+                <select name="priority" class="form-select">
+                  {% for value, label in issue_priorities %}
+                  <option value="{{ value }}" {% if issue.priority == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label">Waardevol om op te lossen</label>
+                <select name="worth_solving" class="form-select">
+                  <option value="1" {% if issue.worth_solving %}selected{% endif %}>Ja</option>
+                  <option value="0" {% if not issue.worth_solving %}selected{% endif %}>Nee</option>
+                </select>
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label">Toegewezen aan</label>
+                <input class="form-control" value="{{ issue.assigned_to_name or '-' }}" disabled>
+              </div>
+
+              {% if issue.assigned_to == current_user.id %}
+              <div class="col-md-4">
+                <label class="form-label">Overdragen aan</label>
+                <select name="assigned_to"
+                        form="issue-handover-form"
+                        class="form-select issue-handover-select"
+                        onchange="toggleIssueHandoverDetails(this)">
+                  <option value="">Kies gebruiker</option>
+                  {% for u in users %}
+                    {% if u.id != current_user.id %}
+                    <option value="{{ u.id }}">{{ u.username }}</option>
+                    {% endif %}
+                  {% endfor %}
+                </select>
+                <div class="issue-handover-details mt-2" style="display: none;">
+                  <input name="handover_note"
+                         form="issue-handover-form"
+                         class="form-control form-control-sm mb-2"
+                         placeholder="Optionele reden of context">
+                  <button form="issue-handover-form" class="btn btn-outline-primary btn-sm w-100">Overdragen</button>
+                </div>
+              </div>
+              {% endif %}
+
+              <div class="col-md-4">
+                <label class="form-label">Aangemaakt door</label>
+                <input class="form-control" value="{{ issue.created_by_name or 'Onbekende gebruiker' }}" disabled>
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label">Aangemaakt op</label>
+                <input class="form-control" value="{{ issue.created_at or '-' }}" disabled>
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label">Volgende actie door</label>
+                <input name="next_action_by" class="form-control" value="{{ issue.next_action_by or '' }}">
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label">Amazon case ID</label>
+                <input name="amazon_case_id" class="form-control" value="{{ issue.amazon_case_id or '' }}">
+              </div>
+
+              <div class="col-md-12">
+                <label class="form-label">Omschrijving</label>
+                <textarea name="description" class="form-control" rows="4">{{ issue.description or '' }}</textarea>
+              </div>
+
+              <div class="col-md-12">
+                <label class="form-label">Volgende actie</label>
+                <input name="next_action" class="form-control" value="{{ issue.next_action or '' }}">
+              </div>
+
+              <div class="col-md-12">
+                <label class="form-label">Reden niet oplosbaar</label>
+                <select name="unsolvable_reason"
+                        id="unsolvable_reason_input"
+                        class="form-select">
+                  <option value="">Kies reden</option>
+                  {% for value, label in unsolvable_reasons %}
+                    <option value="{{ value }}" {% if issue.unsolvable_reason == value %}selected{% endif %}>
+                      {{ label }}
+                    </option>
+                  {% endfor %}
+                </select>
+                <div class="form-text text-muted" id="unsolvable_reason_help">
+                  Verplicht wanneer de status niet oplosbaar is.
+                </div>
+              </div>
+            </div>
+
+            <button class="btn btn-primary mt-3">Issue opslaan</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="card mb-3">
+            <div class="card-header fw-bold">Reactie toevoegen</div>
+            <div class="card-body">
+              <form method="POST" action="{{ url_for('issue_add_comment', issue_id=issue.issue_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <textarea name="comment_text" class="form-control mb-2" rows="4" required></textarea>
+                <button class="btn btn-primary btn-sm">Reactie toevoegen</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <div class="card mb-3">
+            <div class="card-header fw-bold">Reacties / tijdlijn</div>
+            <div class="card-body timeline-box">
+              {% if comments %}
+                {% for c in comments %}
+                  <div class="border-bottom pb-2 mb-2">
+                    <div class="small text-muted">{{ c.created_at }} · {{ c.user_name or c.user_id }}</div>
+                    <div class="issue-comment-text">{{ c.comment_text }}</div>
+                  </div>
+                {% endfor %}
+              {% else %}
+                <div class="text-muted small">Nog geen reacties.</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card mb-3">
+        <div class="card-header fw-bold">Product</div>
+        <div class="card-body">
+          {% if issue.idProductInfo %}
+            {% if issue.Image %}
+            <img src="{{ issue.Image }}" class="img-fluid mb-3" style="max-height:180px;">
+            {% endif %}
+
+            <div><strong><a href="{{ url_for('product_detail', idProductInfo=issue.idProductInfo ) }}">{{ issue.ProductTitle }}</a></strong></div>
+            <div class="text-muted small mt-2">
+              ID: {{ issue.idProductInfo }}<br>
+              ASIN: {{ issue.asin }}<br>
+              Modelnumber: {{ issue.Modelnumber or '-' }}<br>
+              Leverancier: {{ issue.latest_supplier_name or issue.external_supplier or '-' }}<br>
+              Merk/fabrikant: {{ issue.Manufacturer or '-' }}<br>
+              Barcode: {{ issue.Barcode or '-' }}
+            </div>
+          {% else %}
+            <span class="text-muted">Geen product gekoppeld</span>
+          {% endif %}
+
+          <hr>
+
+          <form method="POST" action="{{ url_for('issue_link_product', issue_id=issue.issue_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="form-label">Product koppelen</label>
+            <select class="form-select issue-product-select" name="idProductInfo" style="width: 100%;">
+              <option value="">Geen product gekoppeld</option>
+              {% for p in products_for_link %}
+                <option value="{{ p.idProductInfo }}" {% if issue.idProductInfo == p.idProductInfo %}selected{% endif %}>
+                  {{ p.ASIN or '-' }} - {{ p.ProductTitle or '-' }} - {{ p.Modelnumber or '-' }} - {{ p.Barcode or '-' }}
+                </option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-primary btn-sm mt-2">Productkoppeling opslaan</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header fw-bold d-flex justify-content-between align-items-center">
+        <span>Amazon-reacties</span>
+        {% if case_emails %}
+          <span class="badge bg-secondary">{{ case_emails|length }}</span>
+        {% endif %}
+      </div>
+
+      <div class="card-body">
+        {% if case_emails %}
+          <div class="accordion" id="amazonResponsesAccordion">
+            {% for email in case_emails %}
+              <div class="accordion-item {% if email.is_new_after_status_change %}border-warning{% endif %}">
+                <h2 class="accordion-header" id="emailHeading{{ email.uid }}">
+                  <button class="accordion-button collapsed {% if email.is_new_after_status_change %}bg-warning-subtle{% endif %}"
+                          type="button"
+                          data-bs-toggle="collapse"
+                          data-bs-target="#emailCollapse{{ email.uid }}"
+                          aria-expanded="false"
+                          aria-controls="emailCollapse{{ email.uid }}">
+
+                    <div class="w-100">
+                      <div class="d-flex justify-content-between gap-3">
+                        <strong>{{ email.subject or 'Geen onderwerp' }}</strong>
+                        <span class="text-muted small text-nowrap">{{ email.received_at }}</span>
+                      </div>
+
+                      <div class="small text-muted">
+                        {{ email.sender }}
+                        {% if email.is_new_after_status_change %}
+                          <span class="badge bg-warning text-dark ms-2">Nieuw na laatste statuswijziging</span>
+                        {% endif %}
+                      </div>
+                    </div>
+
+                  </button>
+                </h2>
+
+                <div id="emailCollapse{{ email.uid }}"
+                    class="accordion-collapse collapse"
+                    aria-labelledby="emailHeading{{ email.uid }}"
+                    data-bs-parent="#amazonResponsesAccordion">
+                  <div class="accordion-body">
+
+                    <div class="d-flex gap-2 mb-3">
+                      <form method="POST" action="{{ url_for('issue_translate_email', issue_id=issue.issue_id, message_uid=email.uid) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-outline-secondary btn-sm">Vertalen</button>
+                      </form>
+                    </div>
+
+                    <form method="POST"
+                          action="{{ url_for('issue_suggest_email_response', issue_id=issue.issue_id, message_uid=email.uid) }}"
+                          class="mb-3">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <label class="form-label small fw-bold" for="reply_guidance_{{ email.uid }}">Instructie voor antwoord</label>
+                      <textarea id="reply_guidance_{{ email.uid }}"
+                                name="reply_guidance"
+                                class="form-control form-control-sm mb-2"
+                                rows="2"
+                                placeholder="Optioneel: vertel GPT welke invalshoek nodig is, wat genoemd moet worden, of wat juist niet gezegd mag worden."></textarea>
+                      <button class="btn btn-outline-primary btn-sm">Antwoord voorstellen</button>
+                    </form>
+
+                    <div class="mb-3">
+                      <div class="fw-bold small mb-1">Originele e-mail</div>
+                      <pre class="small border rounded p-2 bg-light"
+                          style="white-space: pre-wrap; max-height: 420px; overflow:auto;">{{ email.body_text }}</pre>
+                    </div>
+
+                    {% if email.ai_translation %}
+                      <div class="mb-3">
+                        <div class="fw-bold small mb-1">Vertaling</div>
+                        <pre class="small border rounded p-2 bg-light"
+                            style="white-space: pre-wrap; max-height: 420px; overflow:auto;">{{ email.ai_translation }}</pre>
+                      </div>
+                    {% endif %}
+
+                    {% if email.ai_suggested_response %}
+                      <div class="mb-2">
+                        <div class="fw-bold small mb-1">Voorgesteld antwoord</div>
+                        <pre class="small border rounded p-2 bg-light"
+                            style="white-space: pre-wrap; max-height: 420px; overflow:auto;">{{ email.ai_suggested_response }}</pre>
+                      </div>
+                    {% endif %}
+
+                  </div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-muted small">Geen gekoppelde Amazon-mails gevonden voor deze case ID.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card mb-3">
+        <div class="card-header fw-bold">Marketplace-cases</div>
+        <div class="card-body">
+
+          {% if issue_marketplaces %}
+          <div class="table-responsive">
+            <table class="table table-bordered align-middle issue-marketplace-table">
+              <thead>
+                <tr>
+                  <th class="marketplace-cell">Marketplace</th>
+                  <th>Status</th>
+                  <th>Amazon case</th>
+                  <th class="requirements-cell">Vereisten</th>
+                  <th class="next-action-cell">Volgende actie</th>
+                  <th>Wachten tot</th>
+                  <th class="notes-cell">Notities</th>
+                  <th></th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {% for mp in issue_marketplaces %}
+                <tr>
+                  <form method="POST"
+                        action="{{ url_for('issue_marketplace_update', issue_id=issue.issue_id, marketplace_row_id=mp.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <td class="marketplace-cell">
+                      <strong>{{ mp.marketplace_country }}</strong>
+                      {% if mp.marketplace_code %}
+                        <span class="badge bg-secondary ms-1">{{ mp.marketplace_code }}</span>
+                      {% endif %}
+                    </td>
+
+                    <td>
+                      <select name="status" class="form-select form-select-sm">
+                        {% for s in issue_statuses %}
+                        <option value="{{ s }}" {% if mp.status == s %}selected{% endif %}>{{ issue_status_labels.get(s, s) }}</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+
+                    <td>
+                      <input type="text"
+                             name="amazon_case_id"
+                             class="form-control form-control-sm"
+                             value="{{ mp.amazon_case_id or '' }}">
+                    </td>
+
+                    <td class="requirements-cell">
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="cpc_required" value="1"
+                               {% if mp.cpc_required %}checked{% endif %}>
+                        <label class="form-check-label small">CPC</label>
+                      </div>
+
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="us_test_report_required" value="1"
+                               {% if mp.us_test_report_required %}checked{% endif %}>
+                        <label class="form-check-label small">US test</label>
+                      </div>
+
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="eu_test_report_required" value="1"
+                               {% if mp.eu_test_report_required %}checked{% endif %}>
+                        <label class="form-check-label small">EU test</label>
+                      </div>
+
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="doc_required" value="1"
+                               {% if mp.doc_required %}checked{% endif %}>
+                        <label class="form-check-label small">DoC</label>
+                      </div>
+
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="images_required" value="1"
+                               {% if mp.images_required %}checked{% endif %}>
+                        <label class="form-check-label small">Images</label>
+                      </div>
+                    </td>
+
+                    <td class="next-action-cell">
+                      <input type="text"
+                             name="next_action"
+                             class="form-control form-control-sm mb-1"
+                             value="{{ mp.next_action or '' }}"
+                             placeholder="Volgende actie">
+
+                      <select name="next_action_by" class="form-select form-select-sm">
+                        <option value="">Niemand</option>
+                        {% for u in users %}
+                        <option value="{{ u.id }}" {% if mp.next_action_by == u.id %}selected{% endif %}>
+                          {{ u.username }}
+                        </option>
+                        {% endfor %}
+                      </select>
+                    </td>
+
+                    <td>
+                      <input type="date"
+                             name="waiting_until"
+                             class="form-control form-control-sm"
+                             value="{{ mp.waiting_until or '' }}">
+                    </td>
+
+                    <td class="notes-cell">
+                      <textarea name="missing_notes"
+                                class="form-control form-control-sm"
+                                rows="3">{{ mp.missing_notes or '' }}</textarea>
+                    </td>
+
+                    <td>
+                      <button type="submit" class="btn btn-primary btn-sm">Opslaan</button>
+                    </td>
+                  </form>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-muted">Geen betrokken marketplaces toegevoegd aan deze issue.</div>
+          {% endif %}
+
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <div class="card mb-3">
+        <div class="card-header fw-bold">Documenten</div>
+        <div class="card-body">
+          {% if documents %}
+          <form method="POST" action="{{ url_for('issue_update_documents', issue_id=issue.issue_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="cpc_required" {% if documents.cpc_required %}checked{% endif %}>
+                  <label class="form-check-label">CPC vereist</label>
+                  <span class="ms-2 badge {% if documents.cpc_available %}bg-success{% else %}bg-secondary{% endif %}">
+                    {% if documents.cpc_available %}Beschikbaar{% else %}Ontbreekt{% endif %}
+                  </span>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="us_test_report_required" {% if documents.us_test_report_required %}checked{% endif %}>
+                  <label class="form-check-label">US testrapport vereist</label>
+                  <span class="ms-2 badge {% if documents.us_test_report_available %}bg-success{% else %}bg-secondary{% endif %}">
+                    {% if documents.us_test_report_available %}Beschikbaar{% else %}Ontbreekt{% endif %}
+                  </span>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="eu_test_report_required" {% if documents.eu_test_report_required %}checked{% endif %}>
+                  <label class="form-check-label">EU testrapport vereist</label>
+                  <span class="ms-2 badge {% if documents.eu_test_report_available %}bg-success{% else %}bg-secondary{% endif %}">
+                    {% if documents.eu_test_report_available %}Beschikbaar{% else %}Ontbreekt{% endif %}
+                  </span>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="doc_required" {% if documents.doc_required %}checked{% endif %}>
+                  <label class="form-check-label">DoC vereist</label>
+                  <span class="ms-2 badge {% if documents.doc_available %}bg-success{% else %}bg-secondary{% endif %}">
+                    {% if documents.doc_available %}Beschikbaar{% else %}Ontbreekt{% endif %}
+                  </span>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="images_required" {% if documents.images_required %}checked{% endif %}>
+                  <label class="form-check-label">Afbeeldingen vereist</label>
+                  <span class="ms-2 badge {% if documents.images_available %}bg-success{% else %}bg-secondary{% endif %}">
+                    {% if documents.images_available %}Beschikbaar{% else %}Ontbreekt{% endif %}
+                  </span>
+                </div>
+              </div>
+
+              <div class="col-md-12">
+                <label class="form-label">Notities ontbrekende documenten</label>
+                <textarea name="missing_notes" class="form-control" rows="3">{{ documents.missing_notes or '' }}</textarea>
+              </div>
+            </div>
+
+            <button class="btn btn-primary mt-3">Documentvereisten opslaan</button>
+          </form>
+          {% endif %}
+
+          <hr>
+
+          <div class="fw-bold mb-2">Bestaande productbestanden</div>
+          {% if product_docs %}
+            {% for doc in product_docs %}
+              <div class="small border rounded p-2 mb-2">
+                <strong>{{ doc.doc_type }}</strong>
+                {% if doc.is_primary %}<span class="badge bg-success">Hoofd</span>{% endif %}
+                <br>
+                {{ doc.original_filename or doc.filename }}
+              </div>
+            {% endfor %}
+          {% else %}
+            <div class="text-muted small">Geen product-PDF's in product_pdf_documents.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function toggleIssueHandoverDetails(select) {
+  const field = select.closest('.col-md-4');
+  const details = field ? field.querySelector('.issue-handover-details') : null;
+  if (details) {
+    details.style.display = select.value ? 'block' : 'none';
+  }
+}
+
+$(document).ready(function() {
+  $('.issue-product-select').select2({
+    placeholder: "Selecteer of typ ASIN of producttitel",
+    allowClear: true,
+    width: '100%'
+  });
+
+  document.querySelectorAll('.issue-handover-select').forEach(function(select) {
+    toggleIssueHandoverDetails(select);
+    select.addEventListener('change', function() {
+      toggleIssueHandoverDetails(select);
+    });
+  });
+
+  const statusSelect = document.getElementById('issue_status_select');
+  const reasonInput = document.getElementById('unsolvable_reason_input');
+
+  function syncUnsolvableReasonRequirement() {
+    if (!statusSelect || !reasonInput) {
+      return;
+    }
+
+    const required = statusSelect.value === 'unsolvable';
+    reasonInput.required = required;
+    reasonInput.classList.toggle('is-invalid', required && !reasonInput.value.trim());
+    reasonInput.disabled = !required;
+  }
+
+  statusSelect?.addEventListener('change', syncUnsolvableReasonRequirement);
+  reasonInput?.addEventListener('input', syncUnsolvableReasonRequirement);
+  syncUnsolvableReasonRequirement();
+});
+</script>
+{% endblock %}

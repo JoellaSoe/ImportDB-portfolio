@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}FBA New · Create shipment{% endblock %}
+{% block body_class %}fba-new-page{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/fba-new.css', v='draft-removal-v2') }}">{% endblock %}
+{% block content %}
+<main class="fba-workspace" id="fba-new" data-user="{{ current_user.id }}" data-can-replace="{{ 'true' if current_user.role >= 1 else 'false' }}">
+  <div class="fba-heading">
+    <div><div class="fba-eyebrow">FULFILMENT BY AMAZON</div><h1>Shipment workspace</h1><p>Set up once. Send, clone to other countries, and follow every shipment here.</p></div>
+    <div class="d-flex gap-2"><button class="btn btn-primary" type="button" data-new-shipment>New shipment</button><a class="btn btn-outline-secondary" href="/list_shipments_with_boxes">View shipments</a></div>
+  </div>
+  <div class="fba-workspace-layout">
+    <aside id="fba-sidebar" class="fba-sidebar" aria-label="Your shipments"></aside>
+    <section class="fba-editor" aria-label="Selected shipment">
+      <div id="fba-feedback"></div>
+      <div id="fba-stage"><div class="alert alert-info" role="status">Loading shipment controls… If this message remains, reload the page to load the updated controls.</div></div>
+      <div id="fba-clone-panel"></div>
+    </section>
+  </div>
+  <noscript><div class="alert alert-danger">Enable JavaScript to create a shipment and search products.</div></noscript>
+</main>
+{% endblock %}
+{% block extra_scripts %}<script defer src="{{ url_for('static', filename='js/fba-workspace.js', v='back-to-products-v5') }}"></script><script defer src="{{ url_for('static', filename='js/fba-new.js', v='carrier-before-placement-v18', boxes='zwaard-v1') }}"></script>{% endblock %}

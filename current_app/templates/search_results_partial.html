@@ -1,0 +1,121 @@
+{% macro pagination(position) %}
+  <div class="home-pagination{% if position == 'bottom' %} home-pagination-bottom{% endif %}">
+    {% if page > 1 %}<a href="#" onclick="gotoPage({{ page-1 }}); return false;">← Vorige</a>{% endif %}
+    <span>Pagina {{ page }} van {{ ((total_results + per_page - 1) // per_page) or 1 }}</span>
+    {% if (page * per_page) < total_results %}<a href="#" onclick="gotoPage({{ page+1 }}); return false;">Volgende →</a>{% endif %}
+    <form onsubmit="gotoPage(this.elements.page.value); return false;">
+      <label for="jump_page_{{ position }}">Ga naar</label>
+      <input type="number" id="jump_page_{{ position }}" name="page" min="1" max="{{ ((total_results + per_page - 1) // per_page) or 1 }}" value="{{ page }}">
+      <button type="submit">Ga</button>
+    </form>
+  </div>
+{% endmacro %}
+<div class="home-results-meta">
+  <span><strong>{{ total_results }}</strong> product{{ '' if total_results == 1 else 'en' }}{% if request.args.get('query') %} gevonden{% endif %}</span>
+  {{ pagination('top') }}
+</div>
+{% if products %}
+  <div class="home-table-scroll"><table class="home-product-table">
+    <thead>
+      <tr>
+        <th class="checkbox-col">
+          <input type="checkbox" id="select-all" aria-label="Alle producten op deze pagina selecteren" onclick="document.querySelectorAll('input[name=\'selected_products_checkbox\']').forEach(chk => chk.checked = this.checked)">
+        </th>
+        <th>#</th>
+        <th>Foto</th>
+        <th>ASIN</th>
+        <th>Product</th>
+        <th>Opmerkingen</th>
+        <th>Importtoys</th>
+        {% if request.args.get('show_amazon') %}
+          <th>Amazon</th>
+        {% endif %}
+        {% if request.args.get('show_globalusa') %}
+          <th>GlobalUSA</th>
+        {% endif %}
+        {% if request.args.get('show_zapfilment') %}
+          <th>Zapfilment</th>
+        {% endif %}
+        {% if request.args.get('show_outbound') %}
+          <th>Onderweg</th>
+        {% endif %}
+        {% if request.args.get('show_printed_usa') %}
+          <th>Geprint USA</th>
+        {% endif %}
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% set start_index = (page - 1) * per_page + 1 %}
+      {% for product in products %}
+      <tr>
+        <td>
+          <input type="checkbox" class="product-checkbox" aria-label="Selecteer {{ product['ASIN'] }}" name="selected_products_checkbox" value="{{ product['idProductInfo'] }}">
+        </td>
+        <td class="home-row-number">{{ start_index + loop.index0 }}</td>
+        <td>
+          <img class="home-product-image" src="{{ product['Image'] }}" loading="lazy" alt="{{ product['ProductTitle'] }}" width="80px">
+        </td>
+        <td class="home-product-asin">{{ product['ASIN'] }}</td>
+        <td class="home-product-title">{{ product['ProductTitle'] }}</td>
+        <td class="home-product-notes">{{ product['ProductNotes'] or '—' }}</td>
+        <td>
+          {% set form_key = product['idProductInfo']|string %}
+
+          <form class="home-stock-form" method="POST" action="{{ url_for('update_inventory_all') }}">
+            {{ forms[form_key].hidden_tag() }}
+            {{ forms[form_key].inventory_item_id() }}
+
+            <input type="hidden" name="idProductInfo" value="{{ product['idProductInfo'] }}">
+            <input type="hidden"
+                  name="adjustment_mode"
+                  value="0"
+                  class="adjustment-mode">
+
+            <input type="number"
+                  name="importtoys_adjustment"
+                  placeholder="+/−"
+                  aria-label="Voorraad aanpassen voor {{ product['ASIN'] }}"
+                  style="width:80px;"
+                  oninput="this.form.querySelector('.adjustment-mode').value = this.value.trim() !== '' ? '1' : '0';">
+
+            <label for="Importtoys_{{ product['idProductInfo'] }}">Importtoys:</label>
+
+            {{ forms[form_key].Importtoys(
+                id="Importtoys_" ~ product['idProductInfo'],
+                class="importtoys-input",
+                aria_label="Voorraad Importtoys voor " ~ product['ASIN'],
+                readonly=product['is_set']
+            ) }}
+
+            {{ forms[form_key].submit(class="update-button", value="Opslaan") }}
+          </form>
+        </td>
+
+        {% if request.args.get('show_amazon') %}
+          <td>{{ product['Amazon'] }}</td>
+        {% endif %}
+        {% if request.args.get('show_globalusa') %}
+          <td>{{ product['GlobalUSA'] }}</td>
+        {% endif %}
+        {% if request.args.get('show_zapfilment') %}
+          <td>{{ product['Zapfilment'] }}</td>
+        {% endif %}
+        {% if request.args.get('show_outbound') %}
+          <td>{{ product['outbound'] }}</td>
+        {% endif %}
+        {% if request.args.get('show_printed_usa') %}
+          <td>{{ product['printed_usa'] }}</td>
+        {% endif %}
+        <td>
+          <a class="home-product-detail" href="{{ url_for('product_detail', idProductInfo=product['idProductInfo']) }}">Bekijken <span aria-hidden="true">&nbsp;→</span></a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+
+{{ pagination('bottom') }}
+{% else %}
+  <div class="home-empty-state"><h3>Geen producten gevonden</h3><p>Probeer een andere zoekterm of pas de filters aan.</p></div>
+{% endif %}

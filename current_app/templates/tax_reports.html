@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}US Tax Reports{% endblock %}
+
+{% block head %}
+  {% if has_active_reports %}<meta http-equiv="refresh" content="60">{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="container-xl py-2">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="mb-1">US Tax Reports</h2>
+      <div class="text-muted small">Amazon fulfilled shipments tax data</div>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('tax_reports') }}">Refresh</a>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }} py-2" role="alert">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  {% if api_error %}
+    <div class="alert alert-danger" role="alert">
+      Amazon reports could not be loaded. Check the application log for the request ID.
+    </div>
+  {% endif %}
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('request_tax_report') }}" class="row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-12 col-md-4">
+          <label class="form-label" for="start-date">Start date</label>
+          <input class="form-control" id="start-date" name="start_date" type="date" value="{{ default_start_date }}" required>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label" for="end-date">End date</label>
+          <input class="form-control" id="end-date" name="end_date" type="date" value="{{ default_end_date }}" required>
+        </div>
+        <div class="col-12 col-md-4">
+          <button class="btn btn-primary w-100" type="submit">Request report</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center gap-2">
+      <span class="fw-semibold">Requested reports</span>
+      {% if has_active_reports %}<span class="small text-muted">Refreshing every 60 seconds</span>{% endif %}
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Period</th>
+            <th>Requested</th>
+            <th>Status</th>
+            <th>Report ID</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for report in reports %}
+            {% set status = report.processingStatus or "UNKNOWN" %}
+            <tr>
+              <td class="text-nowrap">
+                {{ (report.dataStartTime or "")[:10] }} to {{ (report.dataEndTime or "")[:10] }}
+              </td>
+              <td class="text-nowrap">{{ (report.createdTime or "")[:19]|replace("T", " ") }} UTC</td>
+              <td>
+                {% if status == "DONE" %}
+                  <span class="badge text-bg-success">Done</span>
+                {% elif status in ("IN_QUEUE", "IN_PROGRESS") %}
+                  <span class="badge text-bg-primary">{{ status|replace("_", " ")|title }}</span>
+                {% elif status in ("CANCELLED", "FATAL") %}
+                  <span class="badge text-bg-danger">{{ status|title }}</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">{{ status|replace("_", " ")|title }}</span>
+                {% endif %}
+              </td>
+              <td><code>{{ report.reportId }}</code></td>
+              <td class="text-end">
+                {% if status == "DONE" and report.reportDocumentId %}
+                  <a class="btn btn-success btn-sm" href="{{ url_for('download_tax_report', report_id=report.reportId) }}">Download</a>
+                {% else %}
+                  <button class="btn btn-outline-secondary btn-sm" type="button" disabled>Download</button>
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-4">No US tax reports found.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

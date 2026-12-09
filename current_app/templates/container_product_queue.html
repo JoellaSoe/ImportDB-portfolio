@@ -1,0 +1,373 @@
+{% extends "base.html" %}
+
+{% block title %}Wachtrij USA-containers{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="mb-0">Wachtrij USA-containers</h2>
+      <div class="text-muted small">Verzamel producten voordat je ze aan een USA-container toevoegt.</div>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('container_import_ui') }}">USA containers</a>
+  </div>
+
+  <div id="queueAlert" class="alert d-none" role="alert"></div>
+
+  <div class="card mb-3">
+    <div class="card-header fw-bold">Product toevoegen</div>
+    <div class="card-body">
+      <form id="queueAddForm" class="row g-2 align-items-end">
+        <div class="col-12 col-xl-4">
+          <label class="form-label">Product</label>
+          <select id="productSelect" class="form-select" required></select>
+        </div>
+        <div class="col-6 col-md-2 col-xl-1">
+          <label class="form-label">SKU</label>
+          <input id="newSku" class="form-control" placeholder="SKU">
+        </div>
+        <div class="col-6 col-md-2 col-xl-1">
+          <label class="form-label">FNSKU</label>
+          <input id="newFnsku" class="form-control" placeholder="FNSKU">
+        </div>
+        <div class="col-6 col-md-2 col-xl-1">
+          <label class="form-label">Stuks</label>
+          <input id="newItems" class="form-control" type="number" min="0" step="1" value="0">
+        </div>
+        <div class="col-6 col-md-2 col-xl-1">
+          <label class="form-label">Dozen</label>
+          <input id="newCartons" class="form-control" type="number" min="0" step="1">
+        </div>
+        <div class="col-6 col-md-2 col-xl-1">
+          <label class="form-label">Stuks per doos</label>
+          <input id="newInCarton" class="form-control" type="number" min="0" step="1">
+        </div>
+        <div class="col-6 col-md-2 col-xl-1">
+          <label class="form-label">Pallets</label>
+          <input id="newPallets" class="form-control" type="number" min="0" step="1">
+        </div>
+        <div class="col-12 col-xl-1">
+          <button class="btn btn-primary w-100" type="submit">Toevoegen</button>
+        </div>
+        <div class="col-12">
+          <label class="form-label">Opmerkingen</label>
+          <input id="newNotes" class="form-control" placeholder="Optionele opmerkingen">
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header fw-bold">Excel importeren</div>
+    <div class="card-body">
+      <form method="POST"
+            action="{{ url_for('container_product_queue_import_preview') }}"
+            enctype="multipart/form-data"
+            class="row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-12 col-lg-8">
+          <label class="form-label">Excel-bestand voor de wachtrij</label>
+          <input class="form-control" type="file" name="file" accept=".xlsx,.xls" required>
+          <div class="form-text">
+            Kolommen: productcode, name, SKU, ASIN, x items, x pallet, x carton, verwerkt, date, notes.
+          </div>
+        </div>
+        <div class="col-12 col-lg-2">
+          <button class="btn btn-outline-primary w-100" type="submit">Import bekijken</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <form method="GET" action="{{ url_for('container_product_queue') }}" class="row g-2 align-items-end">
+        <div class="col-12 col-md-5">
+          <label class="form-label">Zoeken</label>
+          <input class="form-control" name="q" value="{{ filters.q }}" placeholder="Modelnummer, titel, ASIN, SKU, FNSKU of opmerkingen">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label">Status</label>
+          <select class="form-select" name="status">
+            <option value="open" {% if filters.status == "open" %}selected{% endif %}>Open</option>
+            <option value="added" {% if filters.status == "added" %}selected{% endif %}>Toegevoegd</option>
+            <option value="dismissed" {% if filters.status == "dismissed" %}selected{% endif %}>Verwijderd</option>
+            <option value="all" {% if filters.status == "all" %}selected{% endif %}>Alle</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <button class="btn btn-primary w-100" type="submit">Filter</button>
+        </div>
+        <div class="col-6 col-md-2">
+          <a class="btn btn-outline-secondary w-100" href="{{ url_for('container_product_queue') }}">Wissen</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header fw-bold">Producten</div>
+    <div class="card-body table-responsive">
+      <table class="table table-sm table-striped align-middle" style="table-layout: fixed; min-width: 1600px;">
+        <thead>
+          <tr>
+            <th style="width: 110px;">Modelnummer</th>
+            <th style="width: 210px;">Producttitel</th>
+            <th style="width: 145px;">SKU</th>
+            <th style="width: 130px;">ASIN</th>
+            <th style="width: 135px;">FNSKU</th>
+            <th style="width: 90px;">Stuks</th>
+            <th style="width: 90px;">Dozen</th>
+            <th style="width: 100px;">Stuks per doos</th>
+            <th style="width: 70px;">Doos</th>
+            <th style="width: 90px;">Pallets</th>
+            <th style="width: 105px;">Toegevoegd</th>
+            <th style="width: 150px;">Opmerkingen</th>
+            <th style="width: 80px;">Status</th>
+            <th style="width: 210px;">Container</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr data-queue-id="{{ row.queue_id }}" data-status="{{ row.status }}">
+            <td style="overflow-wrap: anywhere;">{{ row.modelnumber or "" }}</td>
+            <td style="overflow-wrap: anywhere;">
+              <div class="fw-semibold">{{ row.product_title or "" }}</div>
+              <div class="text-muted small">Toegevoegd door {{ row.created_by_name or "-" }} · {{ row.created_at }}</div>
+            </td>
+            <td><input class="form-control form-control-sm queue-edit" data-field="sku" value="{{ row['sku'] or '' }}" {% if row.status != "open" %}disabled{% endif %}></td>
+            <td>{{ row['asin'] or "" }}</td>
+            <td><input class="form-control form-control-sm queue-edit" data-field="fnsku" value="{{ row['fnsku'] or '' }}" {% if row.status != "open" %}disabled{% endif %}></td>
+            <td><input class="form-control form-control-sm queue-edit" data-field="items" type="number" min="0" step="1" value="{{ row['items'] or 0 }}" {% if row.status != "open" %}disabled{% endif %}></td>
+            <td><input class="form-control form-control-sm queue-edit" data-field="cartons" type="number" min="0" step="1" value="{{ row['cartons'] or '' }}" {% if row.status != "open" %}disabled{% endif %}></td>
+            <td>
+              <input class="form-control form-control-sm queue-edit" data-field="in_carton" type="number" min="0" step="1" value="{{ row['in_carton'] or '' }}" {% if row.status != "open" %}disabled{% endif %}>
+              <div class="form-text small">DB: {{ row['product_usa_carton'] if row['product_usa_carton'] is not none else '-' }}</div>
+            </td>
+            <td>{{ row['product_carton'] or "" }}</td>
+            <td><input class="form-control form-control-sm queue-edit" data-field="pallets" type="number" min="0" step="1" value="{{ row['pallets'] or '' }}" {% if row.status != "open" %}disabled{% endif %}></td>
+            <td>{{ row['created_at'] }}</td>
+            <td>
+              <textarea class="form-control form-control-sm queue-edit" data-field="notes" rows="3" {% if row.status != "open" %}disabled{% endif %}>{{ row['notes'] or '' }}</textarea>
+            </td>
+            <td>
+              {% if row.status == "open" %}
+                <span class="badge text-bg-primary">Open</span>
+              {% elif row.status == "added" %}
+                <span class="badge text-bg-success">Toegevoegd</span>
+                <div class="small text-muted">
+                  {{ row.target_container_name or ("#" ~ row.target_upload_id if row.target_upload_id else "Onbekende container") }}
+                </div>
+              {% else %}
+                <span class="badge text-bg-secondary">{{ {'dismissed': 'Verwijderd', 'open': 'Open', 'added': 'Toegevoegd'}.get(row.status, row.status) }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if row.status == "open" %}
+              <div class="d-flex gap-1">
+                <select class="form-select form-select-sm target-container">
+                  <option value="">Container</option>
+                  {% for target in targets %}
+                    <option value="{{ target.upload_id }}">#{{ target.upload_id }} - {{ target.original_name }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-sm btn-primary btn-add-to-container" type="button">Toevoegen</button>
+                <button class="btn btn-sm btn-outline-danger btn-dismiss-row" type="button">Verwijderen</button>
+              </div>
+              {% elif row.target_upload_id %}
+                <div class="d-flex gap-1">
+                  <a class="btn btn-sm btn-outline-primary" href="{{ url_for('container_import_ui_view', upload_id=row.target_upload_id) }}">Open</a>
+                  <select class="form-select form-select-sm target-container">
+                    <option value="">Verplaatsen naar...</option>
+                    {% for target in targets %}
+                      {% if target.upload_id != row.target_upload_id %}
+                        <option value="{{ target.upload_id }}">#{{ target.upload_id }} - {{ target.original_name }}</option>
+                      {% endif %}
+                    {% endfor %}
+                  </select>
+                  <button class="btn btn-sm btn-outline-primary btn-move-container" type="button">Verplaatsen</button>
+                  <button class="btn btn-sm btn-outline-warning btn-return-to-queue" type="button">Terugzetten</button>
+                </div>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="14" class="text-center text-muted py-4">Geen producten in de wachtrij gevonden.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/container_stock_warning.js') }}"></script>
+{{ super() }}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const csrf = document.querySelector('input[name="csrf_token"]')?.value || '{{ csrf_token() }}';
+  const alertBox = document.getElementById('queueAlert');
+
+  function showAlert(type, message) {
+    alertBox.className = `alert alert-${type}`;
+    alertBox.textContent = message;
+    alertBox.classList.remove('d-none');
+  }
+
+  async function postJson(url, payload, stockWarningTarget = null) {
+    const resp = await fetchWithContainerStockWarning(url, {
+      stockWarningTarget,
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrf
+      },
+      body: JSON.stringify(payload || {})
+    });
+    if (resp.stockWarningCancelled) return { resp, data: { cancelled: true } };
+    const data = await resp.json().catch(() => null);
+    return { resp, data };
+  }
+
+  $('#productSelect').select2({
+    placeholder: 'Zoek op ASIN, US-ASIN, titel, modelnummer of barcode',
+    allowClear: true,
+    ajax: {
+      url: '{{ url_for("search_products") }}',
+      dataType: 'json',
+      delay: 250,
+      data: params => ({ q: params.term || '' }),
+      processResults: data => data
+    }
+  });
+
+  $('#productSelect').on('select2:open', function () {
+    window.setTimeout(() => {
+      document.querySelector('.select2-container--open .select2-search__field')?.focus();
+    }, 0);
+  });
+
+  document.getElementById('queueAddForm')?.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    const productId = $('#productSelect').val();
+    if (!productId) {
+      showAlert('danger', 'Selecteer eerst een product.');
+      return;
+    }
+
+    const payload = {
+      idProductInfo: productId,
+      sku: document.getElementById('newSku').value,
+      fnsku: document.getElementById('newFnsku').value,
+      items: document.getElementById('newItems').value,
+      cartons: document.getElementById('newCartons').value,
+      in_carton: document.getElementById('newInCarton').value,
+      pallets: document.getElementById('newPallets').value,
+      notes: document.getElementById('newNotes').value
+    };
+    const { resp, data } = await postJson('{{ url_for("container_product_queue_create_row") }}', payload);
+    if (!resp.ok || !data?.ok) {
+      showAlert('danger', data?.error || `Toevoegen mislukt (HTTP ${resp.status})`);
+      return;
+    }
+    window.location.reload();
+  });
+
+  let saveTimer = null;
+  document.addEventListener('input', function (event) {
+    const input = event.target.closest('.queue-edit');
+    if (!input) return;
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(async () => {
+      const tr = input.closest('tr');
+      const queueId = tr?.dataset.queueId;
+      if (!queueId) return;
+      const payload = {};
+      tr.querySelectorAll('.queue-edit').forEach(el => {
+        payload[el.dataset.field] = el.value;
+      });
+      const { resp, data } = await postJson(`/container_queue/rows/${queueId}`, payload);
+      if (!resp.ok || !data?.ok) {
+        showAlert('danger', data?.error || `Opslaan mislukt (HTTP ${resp.status})`);
+      }
+    }, 500);
+  });
+
+  document.addEventListener('click', async function (event) {
+    const addBtn = event.target.closest('.btn-add-to-container');
+    if (addBtn) {
+      const tr = addBtn.closest('tr');
+      const queueId = tr?.dataset.queueId;
+      const uploadId = tr?.querySelector('.target-container')?.value;
+      if (!uploadId) {
+        showAlert('danger', 'Kies eerst een container.');
+        return;
+      }
+      addBtn.disabled = true;
+      const { resp, data } = await postJson(`/container_queue/rows/${queueId}/add-to-container`, { upload_id: uploadId }, tr);
+      if (data?.cancelled) { addBtn.disabled = false; return; }
+      if (!resp.ok || !data?.ok) {
+        addBtn.disabled = false;
+        showAlert('danger', data?.error || `Toevoegen aan container mislukt (HTTP ${resp.status})`);
+        return;
+      }
+      window.location.reload();
+      return;
+    }
+
+    const deleteBtn = event.target.closest('.btn-dismiss-row');
+    if (deleteBtn) {
+      const tr = deleteBtn.closest('tr');
+      const queueId = tr?.dataset.queueId;
+      if (!queueId || !window.confirm('Dit product uit de wachtrij verwijderen?')) return;
+      const { resp, data } = await postJson(`/container_queue/rows/${queueId}/delete`, {});
+      if (!resp.ok || !data?.ok) {
+        showAlert('danger', data?.error || `Verwijderen mislukt (HTTP ${resp.status})`);
+        return;
+      }
+      window.location.reload();
+      return;
+    }
+
+    const returnBtn = event.target.closest('.btn-return-to-queue');
+    if (returnBtn) {
+      const tr = returnBtn.closest('tr');
+      const queueId = tr?.dataset.queueId;
+      if (!queueId || !window.confirm('Deze regel terugzetten in de wachtrij en uit de container verwijderen?')) return;
+      returnBtn.disabled = true;
+      const { resp, data } = await postJson(`/container_queue/rows/${queueId}/return-to-queue`, {});
+      if (!resp.ok || !data?.ok) {
+        returnBtn.disabled = false;
+        showAlert('danger', data?.error || `Terugzetten mislukt (HTTP ${resp.status})`);
+        return;
+      }
+      window.location.reload();
+      return;
+    }
+
+    const moveBtn = event.target.closest('.btn-move-container');
+    if (moveBtn) {
+      const tr = moveBtn.closest('tr');
+      const queueId = tr?.dataset.queueId;
+      const uploadId = tr?.querySelector('.target-container')?.value;
+      if (!uploadId) {
+        showAlert('danger', 'Kies eerst een container.');
+        return;
+      }
+      moveBtn.disabled = true;
+      const { resp, data } = await postJson(`/container_queue/rows/${queueId}/move-container`, { upload_id: uploadId }, tr);
+      if (!resp.ok || !data?.ok) {
+        moveBtn.disabled = false;
+        showAlert('danger', data?.error || `Verplaatsen mislukt (HTTP ${resp.status})`);
+        return;
+      }
+      window.location.reload();
+    }
+  });
+});
+</script>
+{% endblock %}

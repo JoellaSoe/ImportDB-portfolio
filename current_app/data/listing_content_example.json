@@ -1,0 +1,115 @@
+{
+  "asin": "EXAMPLE001",
+  "content": {
+    "de": {
+      "title": "Beispiel-Spielzeug",
+      "bullet_points": [
+        "Beispiel-Spielzeug 1",
+        "Beispiel-Spielzeug 2",
+        "Beispiel-Spielzeug 3",
+        "Beispiel-Spielzeug 4",
+        "Beispiel-Spielzeug 5"
+      ],
+      "description": "Beispiel-Spielzeug"
+    },
+    "en": {
+      "title": "Example Toy",
+      "bullet_points": [
+        "Example Toy 1",
+        "Example Toy 2",
+        "Example Toy 3",
+        "Example Toy 4",
+        "Example Toy 5"
+      ],
+      "description": "Example Toy"
+    },
+    "fr": {
+      "title": "Jouet exemple",
+      "bullet_points": [
+        "Jouet exemple 1",
+        "Jouet exemple 2",
+        "Jouet exemple 3",
+        "Jouet exemple 4",
+        "Jouet exemple 5"
+      ],
+      "description": "Jouet exemple"
+    },
+    "it": {
+      "title": "Giocattolo di esempio",
+      "bullet_points": [
+        "Giocattolo di esempio 1",
+        "Giocattolo di esempio 2",
+        "Giocattolo di esempio 3",
+        "Giocattolo di esempio 4",
+        "Giocattolo di esempio 5"
+      ],
+      "description": "Giocattolo di esempio"
+    },
+    "es": {
+      "title": "Juguete de ejemplo",
+      "bullet_points": [
+        "Juguete de ejemplo 1",
+        "Juguete de ejemplo 2",
+        "Juguete de ejemplo 3",
+        "Juguete de ejemplo 4",
+        "Juguete de ejemplo 5"
+      ],
+      "description": "Juguete de ejemplo"
+    },
+    "nl": {
+      "title": "Voorbeeldspeelgoed",
+      "bullet_points": [
+        "Voorbeeldspeelgoed 1",
+        "Voorbeeldspeelgoed 2",
+        "Voorbeeldspeelgoed 3",
+        "Voorbeeldspeelgoed 4",
+        "Voorbeeldspeelgoed 5"
+      ],
+      "description": "Voorbeeldspeelgoed"
+    },
+    "pl": {
+      "title": "Przykładowa zabawka",
+      "bullet_points": [
+        "Przykładowa zabawka 1",
+        "Przykładowa zabawka 2",
+        "Przykładowa zabawka 3",
+        "Przykładowa zabawka 4",
+        "Przykładowa zabawka 5"
+      ],
+      "description": "Przykładowa zabawka"
+    },
+    "sv": {
+      "title": "Exempelleksak",
+      "bullet_points": [
+        "Exempelleksak 1",
+        "Exempelleksak 2",
+        "Exempelleksak 3",
+        "Exempelleksak 4",
+        "Exempelleksak 5"
+      ],
+      "description": "Exempelleksak"
+    },
+    "tr": {
+      "title": "Örnek oyuncak",
+      "bullet_points": [
+        "Örnek oyuncak 1",
+        "Örnek oyuncak 2",
+        "Örnek oyuncak 3",
+        "Örnek oyuncak 4",
+        "Örnek oyuncak 5"
+      ],
+      "description": "Örnek oyuncak"
+    },
+    "pt": {
+      "title": "Brinquedo de exemplo",
+      "bullet_points": [
+        "Brinquedo de exemplo 1",
+        "Brinquedo de exemplo 2",
+        "Brinquedo de exemplo 3",
+        "Brinquedo de exemplo 4",
+        "Brinquedo de exemplo 5"
+      ],
+      "description": "Brinquedo de exemplo"
+    }
+  }
+}

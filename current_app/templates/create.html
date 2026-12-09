@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Create issue{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="mb-0">Create issue</h2>
+      <div class="text-muted">Phase 4 business logic enabled</div>
+    </div>
+    <a href="{{ url_for('issues.issue_list') }}" class="btn btn-outline-secondary">Back to issues</a>
+  </div>
+
+  <form method="post" class="card card-body">
+    <div class="row g-3">
+      <div class="col-md-8">
+        <label class="form-label">Product lookup</label>
+        <input type="text" class="form-control" id="productLookup" placeholder="Search by idProductInfo / ASIN / title">
+        <div id="productResults" class="list-group mt-2"></div>
+        <input type="hidden" name="idProductInfo" id="idProductInfo" value="{{ form_data.get('idProductInfo', '') }}">
+        <div class="form-text">Uses ProductInfo directly.</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Created by</label>
+        <input type="number" class="form-control" name="created_by" value="{{ form_data.get('created_by', '') }}" required>
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label">Issue type</label>
+        <select class="form-select" name="issue_type" required>
+          {% for item in issue_types %}
+            <option value="{{ item }}" {% if form_data.get('issue_type', 'compliance') == item %}selected{% endif %}>{{ item }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-5">
+        <label class="form-label">Title</label>
+        <input type="text" class="form-control" name="title" value="{{ form_data.get('title', '') }}" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Status</label>
+        <select class="form-select" name="status" required>
+          {% for item in statuses %}
+            <option value="{{ item }}" {% if form_data.get('status', 'new') == item %}selected{% endif %}>{{ item }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Priority</label>
+        <input type="number" min="1" max="5" class="form-control" name="priority" value="{{ form_data.get('priority', '3') }}" required>
+      </div>
+
+      <div class="col-12">
+        <label class="form-label">Description</label>
+        <textarea class="form-control" rows="4" name="description">{{ form_data.get('description', '') }}</textarea>
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label">Assigned to</label>
+        <input type="number" class="form-control" name="assigned_to" value="{{ form_data.get('assigned_to', '') }}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Secondary owner</label>
+        <input type="number" class="form-control" name="secondary_owner" value="{{ form_data.get('secondary_owner', '') }}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Next action by</label>
+        <input type="number" class="form-control" name="next_action_by" value="{{ form_data.get('next_action_by', '') }}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Worth solving</label>
+        <select class="form-select" name="worth_solving">
+          <option value="1" {% if form_data.get('worth_solving', '1') == '1' %}selected{% endif %}>Yes</option>
+          <option value="0" {% if form_data.get('worth_solving') == '0' %}selected{% endif %}>No</option>
+        </select>
+      </div>
+
+      <div class="col-12">
+        <label class="form-label">Next action</label>
+        <input type="text" class="form-control" name="next_action" value="{{ form_data.get('next_action', '') }}">
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label">Amazon case ID</label>
+        <input type="text" class="form-control" name="amazon_case_id" value="{{ form_data.get('amazon_case_id', '') }}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Escalation case ID</label>
+        <input type="text" class="form-control" name="escalation_case_id" value="{{ form_data.get('escalation_case_id', '') }}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Amazon deadline</label>
+        <input type="datetime-local" class="form-control" name="amazon_deadline" value="{{ form_data.get('amazon_deadline', '') }}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Due date</label>
+        <input type="datetime-local" class="form-control" name="due_date" value="{{ form_data.get('due_date', '') }}">
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label">Unsolvable reason</label>
+        <select class="form-select" name="unsolvable_reason">
+          <option value="">—</option>
+          {% for reason in unsolvable_reasons %}
+            <option value="{{ reason }}" {% if form_data.get('unsolvable_reason') == reason %}selected{% endif %}>{{ unsolvable_reason_labels[reason] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-3 form-check mt-4 ms-2">
+        <input class="form-check-input" type="checkbox" id="applies_to_all_marketplaces" name="applies_to_all_marketplaces" value="1" {% if form_data.get('applies_to_all_marketplaces') %}checked{% endif %}>
+        <label class="form-check-label" for="applies_to_all_marketplaces">Applies to all marketplaces</label>
+      </div>
+      <div class="col-md-3 form-check mt-4 ms-2">
+        <input class="form-check-input" type="checkbox" id="autocreate_marketplaces" name="autocreate_marketplaces" value="1" checked>
+        <label class="form-check-label" for="autocreate_marketplaces">Auto-create issue_marketplaces</label>
+      </div>
+      <div class="col-md-6 form-check mt-2 ms-2">
+        <input class="form-check-input" type="checkbox" id="use_business_logic" name="use_business_logic" value="1" checked>
+        <label class="form-check-label" for="use_business_logic">Apply worth solving + priority suggestion from stock / inbound / sales / deadline</label>
+      </div>
+
+      <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary" type="submit">Create issue</button>
+        <a href="{{ url_for('issues.issue_list') }}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </div>
+  </form>
+</div>
+
+<script>
+const lookupInput = document.getElementById('productLookup');
+const resultsBox = document.getElementById('productResults');
+const hiddenId = document.getElementById('idProductInfo');
+let lookupTimer = null;
+
+lookupInput.addEventListener('input', () => {
+  const q = lookupInput.value.trim();
+  clearTimeout(lookupTimer);
+  if (q.length < 2) {
+    resultsBox.innerHTML = '';
+    return;
+  }
+  lookupTimer = setTimeout(async () => {
+    const response = await fetch(`{{ url_for('issues.product_search') }}?q=${encodeURIComponent(q)}`);
+    const rows = await response.json();
+    resultsBox.innerHTML = rows.map(row => `
+      <button type="button" class="list-group-item list-group-item-action product-option"
+              data-id="${row.idProductInfo}"
+              data-label="${row.product_title} · ${row.asin}">
+        <strong>${row.product_title}</strong><br>
+        <small>${row.asin || ''} · Product ${row.idProductInfo}${row.brand ? ' · ' + row.brand : ''}</small>
+      </button>
+    `).join('');
+
+    document.querySelectorAll('.product-option').forEach(btn => {
+      btn.addEventListener('click', () => {
+        hiddenId.value = btn.dataset.id;
+        lookupInput.value = btn.dataset.label;
+        resultsBox.innerHTML = '';
+      });
+    });
+  }, 250);
+});
+</script>
+{% endblock %}

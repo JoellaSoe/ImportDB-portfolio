@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Issues{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="mb-0">Issues</h2>
+      <div class="text-muted">Main operational screen</div>
+    </div>
+    <a href="{{ url_for('issues.issue_create') }}" class="btn btn-primary">New issue</a>
+  </div>
+
+  <form method="get" class="card card-body mb-3">
+    <div class="row g-2">
+      <div class="col-md-2">
+        <label class="form-label">Search</label>
+        <input class="form-control" type="text" name="q" value="{{ current_filters.get('q', '') }}" placeholder="issue / asin / case id">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Status</label>
+        <select class="form-select" name="status">
+          <option value="">All</option>
+          {% for status in filter_options.statuses %}
+            <option value="{{ status }}" {% if current_filters.get('status') == status %}selected{% endif %}>{{ status }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Type</label>
+        <select class="form-select" name="type">
+          <option value="">All</option>
+          {% for item in filter_options.types %}
+            <option value="{{ item }}" {% if current_filters.get('type') == item %}selected{% endif %}>{{ item }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Assigned to</label>
+        <select class="form-select" name="assigned_to">
+          <option value="">All</option>
+          <option value="unassigned" {% if current_filters.get('assigned_to') == 'unassigned' %}selected{% endif %}>Unassigned</option>
+          {% for user_id in filter_options.assigned_to_values %}
+            <option value="{{ user_id }}" {% if current_filters.get('assigned_to') == (user_id|string) %}selected{% endif %}>{{ user_id }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Worth solving</label>
+        <select class="form-select" name="worth_solving">
+          <option value="">All</option>
+          <option value="yes" {% if current_filters.get('worth_solving') == 'yes' %}selected{% endif %}>Yes</option>
+          <option value="no" {% if current_filters.get('worth_solving') == 'no' %}selected{% endif %}>No</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Marketplace</label>
+        <select class="form-select" name="marketplace">
+          <option value="">All</option>
+          {% for mp in filter_options.marketplaces %}
+            <option value="{{ mp }}" {% if current_filters.get('marketplace') == mp %}selected{% endif %}>{{ mp }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Unresolved only</label>
+        <select class="form-select" name="unresolved_only">
+          <option value="1" {% if current_filters.get('unresolved_only', '1') == '1' %}selected{% endif %}>Yes</option>
+          <option value="0" {% if current_filters.get('unresolved_only') == '0' %}selected{% endif %}>No</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Amazon case present</label>
+        <select class="form-select" name="amazon_case_present">
+          <option value="">All</option>
+          <option value="yes" {% if current_filters.get('amazon_case_present') == 'yes' %}selected{% endif %}>Yes</option>
+          <option value="no" {% if current_filters.get('amazon_case_present') == 'no' %}selected{% endif %}>No</option>
+        </select>
+      </div>
+      <div class="col-md-8 d-flex align-items-end gap-2">
+        <button class="btn btn-primary" type="submit">Apply filters</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('issues.issue_list') }}">Reset</a>
+      </div>
+    </div>
+  </form>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-striped table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Issue ID</th>
+            <th>Title</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Priority</th>
+            <th>Assigned to</th>
+            <th>Product</th>
+            <th>ASIN</th>
+            <th>Amazon case ID</th>
+            <th>Worth solving</th>
+            <th>Due date</th>
+            <th>Updated at</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for issue in issues %}
+            {% set product = product_map.get(issue.issue_id) %}
+            <tr>
+              <td><a href="{{ url_for('issues.issue_detail', issue_id=issue.issue_id) }}">{{ issue.issue_id }}</a></td>
+              <td><a href="{{ url_for('issues.issue_detail', issue_id=issue.issue_id) }}">{{ issue.title }}</a></td>
+              <td>{{ issue.issue_type }}</td>
+              <td>{{ issue.status }}</td>
+              <td>{{ issue.priority }}</td>
+              <td>{{ issue.assigned_to or '' }}</td>
+              <td>{{ product.product_title if product else issue.idProductInfo }}</td>
+              <td>{{ issue.asin }}</td>
+              <td>{{ issue.amazon_case_id or '' }}</td>
+              <td>
+                {% if issue.worth_solving %}
+                  <span class="badge text-bg-success">Yes</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">No</span>
+                {% endif %}
+              </td>
+              <td>{{ issue.due_date.strftime('%Y-%m-%d %H:%M') if issue.due_date else '' }}</td>
+              <td>{{ issue.updated_at.strftime('%Y-%m-%d %H:%M') if issue.updated_at else '' }}</td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="12" class="text-center text-muted py-4">No issues found.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
